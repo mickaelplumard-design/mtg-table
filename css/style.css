@@ -765,8 +765,12 @@ html.touch .room-head h2.blk-title { order: 9; flex: 1 0 100%; margin: 0; font-s
 #banner.big .mvrow { flex-wrap: wrap; justify-content: center; gap: 8px; padding: 2px;
   max-width: min(880px, calc(100vw - 96px)); max-height: 52vh; overflow-y: auto; overflow-x: hidden; }
 #banner.big .mvopt { flex: none; width: 104px; }
-.mvopt { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 118px; padding: 4px; }
-.mvopt img { width: 100%; border-radius: 6px; display: block; }
+.mvopt { display: flex; flex-direction: column; align-items: center; gap: 0; max-width: 118px; padding: 3px;
+  border: 2px solid transparent; border-radius: 10px; background: transparent; }
+.mvopt:hover { border-color: #4a5664; }
+.mvopt.primary, button.mvopt.primary { background: transparent; border-color: #5DB36B; box-shadow: 0 0 0 2px #5DB36B55; }
+.mvopt.primary:hover { filter: none; }
+.mvopt img { width: 100%; border-radius: 7px; display: block; }
 .mvopt span { font-size: 11px; line-height: 1.15; text-align: center; }
 .ctr { background: #000d; border: 1px solid #fff5; border-radius: 9px; padding: 0 5px; font-size: 11px; font-weight: 700; cursor: pointer; }
 .ctr.p { color: #0b1f10; background: #5fd07a; border-color: #2f8f4b; }  /* marqueurs +1/+1 : pastille verte sur la carte */

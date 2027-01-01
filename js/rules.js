@@ -6114,6 +6114,15 @@
   const pn = (s, pid) => St().pn(s, pid);
   const zoneOf = (s, id) => { const l = St().locate(s, id); return l ? l.zone : null; };
   const pending = (s) => !!(s.choices && s.choices.length);
+  // Un joueur est en train de regarder le dessus de sa bibliothèque (Regard, Scry, surveil…) :
+  // la partie ne doit pas avancer tant qu'il n'a pas refermé la fenêtre (« Garder dessus »).
+  const regardPid = (s) => {
+    for (const q of Object.keys((s && s.players) || {})) {
+      const P = s.players[q]; if (!P || P.lost || !P.zones || !P.zones.library) continue;
+      if ((P.peek || []).some((id) => P.zones.library.includes(id))) return q;
+    }
+    return null;
+  };
   function startPrio(s, pid) { s.prio = { pid: pid || s.turn.pid, passed: [] }; }
   function warn(s, pid, msg, refs) { L(s, pid, '⚠ ' + msg, refs || [], 'warn'); s.lastWarn = { pid, msg, t: Date.now() }; }
   const sorceryTime = (s, pid) => s.turn && s.turn.pid === pid && /^main/.test(s.turn.step) && !s.stack.length && !pending(s);
@@ -14342,9 +14351,21 @@
         }
         case 'Destroy': { const seenC = new Set(); const dl = cards('Self').filter(onBf); for (const c of dl) { if (p.TargetsForEachPlayer === 'True') { if (seenC.has(c.ctrl)) continue; seenC.add(c.ctrl); } if (p.RememberLKI || p.RememberDestroyed) c.lkiCtrl = c.ctrl; destroy(s, c.id, ctrl); if (p.RememberLKI || (p.RememberDestroyed && zoneOf(s, c.id) !== 'battlefield')) me.fgMem = (me.fgMem || []).concat([c.id]); } if (p.RememberTargets === 'True') me.fgMem = (p.ForgetOtherTargets === 'True' ? [] : me.fgMem || []).concat(dl.map((c) => c.id)); break; } // TargetsForEachPlayer : une cible par joueur ; RememberLKI / RememberDestroyed : la carte détruite reste mémorisée pour la suite (Noxious Gearhulk, Tuktuk Scrapper) ; RememberTargets : les cibles survivent en mémoire (Sorin, Lord of Innistrad : « Return each card put into a graveyard this way »)
         case 'DestroyAll': { const l = all(p.ValidCards); if (p.RememberDestroyed) for (const c of l) c.lkiCtrl = c.ctrl; destroyAll(s, l, ctrl); if (p.RememberDestroyed) me.fgMem = (me.fgMem || []).concat(l.filter((c) => zoneOf(s, c.id) !== 'battlefield').map((c) => c.id)); break; }
-        case 'Untap':         if (p.UntapType) { // « untap a creature you control » : le joueur choisit (exactement N si UntapExactly)
-          const n = p.Amount ? amt('Amount') : 1; const cands = all(p.UntapType).filter(onBf); if (!cands.length) break;
-          addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${p.UntapExactly === 'True' ? n : 'jusqu’à ' + n} permanent(s) à dégager.`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (c.tapped ? ' (engagé)' : ''), sel: j < n && c.tapped })),
+        case 'Untap':         if (p.UntapType) { // « untap a creature you control » : uniquement parmi les permanents engagés ; s'il n'y a qu'un candidat, on le dégage directement
+          const n = p.Amount ? amt('Amount') : 1; const allCands = all(p.UntapType).filter(onBf); const cands = allCands.filter((c) => c.tapped);
+          if (!cands.length) break;
+          const estCre = allCands.every((c) => isCreature(s.db, c)); const mot = estCre ? 'créature' : 'permanent';
+          const auto = cands.length === 1 || (p.UntapExactly === 'True' && cands.length <= n);
+          if (auto) {
+            const pick = cands.slice(0, n);
+            me.chosenCards = pick;
+            for (const c of pick) { tapSet(s, c, false); L(s, ctrl, `§0 est dégagé(e).`, [c.key]); }
+            if (pick.length) L(s, ctrl, `${pn(s, ctrl)} choisit ${pick.map((_, j) => '§' + j).join(', ')}.`, pick.map((c) => c.key));
+            if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti, last: ctx.last });
+            break;
+          }
+          const qte = p.UntapExactly === 'True' ? `${n} ${mot}${n > 1 ? 's' : ''}` : `jusqu’à ${n} ${mot}${n > 1 ? 's' : ''}`;
+          addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${qte} à dégager.`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: j < n })),
             { op: 'fgCard', n, untap: true, mand: p.UntapExactly === 'True', mem: false, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
           return; }
         // fallthrough
@@ -15213,6 +15234,39 @@
             for (const ctrl of (p.DefinedPlayer === 'TargetedController' ? [...new Set((ctx.last || []).map((x) => x.id && s.cards[x.id] ? s.cards[x.id].ctrl : x.pid).filter(Boolean))] : pRem ? (ctx.remP != null ? [ctx.remP] : []) : p.DefinedPlayer === 'Player' ? s.order : p.DefinedPlayer === 'TriggeredPlayer' ? (it.ctxPid && s.players[it.ctxPid] ? [it.ctxPid] : []) : p.DefinedPlayer === 'RememberedController' ? [...new Set(defd('RememberedController').map((o) => o.pid).filter(Boolean))] : /^(Opponent|Player\.Opponent|Player\.Other)$/.test(String(p.DefinedPlayer || '')) ? s.order.filter((q) => q !== it.ctrl) : [it.ctrl]).filter((q) => !s.players[q].lost)) { const pl = s.players[ctrl];
             { const ns = noSearchFor(s, ctrl, it.ctrl);
               if (ns) { L(s, ctrl, `${pn(s, ctrl)} ne peut pas chercher dans sa bibliothèque : un adversaire contrôle §0.`, [ns.key], 'sys'); continue; } }
+            // « Search your library for up to two basic land cards … put one onto the battlefield tapped and the other into
+            // your hand » (Cultivate, Kodama's Reach…) : le script Forge fait trois recherches successives (bibliothèque →
+            // bibliothèque retenue → champ de bataille → main). On les regroupe en UNE seule recherche où l'on choisit
+            // les deux cartes, la première arrivant engagée sur le champ de bataille et la seconde en main.
+            const fgDist = (() => {
+              if (!(to === 'library' && p.RememberChanged === 'True' && p.SubAbility)) return null;
+              const out = []; let nd = fgNode(sc, p.SubAbility); let gd = 0;
+              while (nd && nd.DB === 'ChangeZone' && gd++ < 4) {
+                if (String(nd.Origin || 'Library') !== 'Library' || nd.Defined || nd.ValidTgts) return null;
+                if (!/IsRemembered/.test(String(nd.ChangeType || ''))) return null;
+                const dz = String(nd.Destination || '');
+                if (dz === 'Battlefield') out.push(nd.Tapped === 'True' ? 'bft' : 'bf');
+                else if (dz === 'Hand') out.push('hand');
+                else return null;
+                nd = nd.SubAbility ? fgNode(sc, nd.SubAbility) : null;
+                if (nd && /^(Cleanup|Shuffle)$/i.test(String(nd.DB || ''))) nd = null;
+              }
+              return out.length >= 2 ? out : null;
+            })();
+            if (fgDist) {
+              const nD = p.ChangeNum ? amt('ChangeNum') : 1;
+              const descT = p.ChangeTypeDesc || p.ChangeType || 'carte';
+              const trD = { 'basic land': 'terrain de base', 'basic land card': 'carte de terrain de base', 'land': 'terrain', 'land card': 'carte de terrain', 'creature': 'créature', 'creature card': 'carte de créature', 'artifact': 'artefact', 'enchantment': 'enchantement', 'instant': 'éphémère', 'sorcery': 'rituel', 'planeswalker': 'planeswalker' };
+              const dFr = trD[String(descT).toLowerCase()] || descT;
+              const partsD = fgDist.map((d) => d === 'bft' ? 'une sur le champ de bataille engagée' : d === 'bf' ? 'une sur le champ de bataille' : 'une dans ta main');
+              if (partsD.length === 2) partsD[1] = partsD[1].replace('une dans', 'l’autre dans').replace('une sur', 'l’autre sur');
+              pl.searching = true; pl.peek = []; fire(s, 'F:SearchedLibrary', { pid: ctrl });
+              pl.search = { kind: 'search', attachTo: attTo, n: nD, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl, remP: ctx.remP }, name: null, mv: null, dests: fgDist, picked: 0, reveal: true, key: it.key, toTop: [], optional: p.Mandatory !== 'True', srcId: me.id };
+              applySearchLimit(s, pl.search, ctrl);
+              pl.search.label = `${nD > 1 ? 'jusqu’à ' + nD + ' cartes' : 'une carte'} « ${dFr} » (${partsD.join(', ')})`;
+              L(s, ctrl, `🔎 ${pn(s, ctrl)} cherche dans sa bibliothèque : ${pl.search.label}.`, [], 'sys');
+              return;
+            }
             const mark = to === 'library' && p.RememberChanged; // carte trouvée laissée en place mais retenue (« search … Put both cards onto the battlefield »)
             const dest = mark ? 'mark' : to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : to === 'exile' ? 'ex' : 'hand';
             const fdp = p.ExileFaceDown === 'True'; // « exile them in a face-down pile » (Parallel Thoughts)
@@ -30533,7 +30587,7 @@
   }
   function autoLoop(s) {
     for (let k = 0; k < 400; k++) {
-      if (!s.prio || pending(s)) return;
+      if (!s.prio || pending(s) || regardPid(s)) return;
       const h = s.prio.pid;
       if (!shouldAutoPass(s, h)) return;
       pass(s, h);

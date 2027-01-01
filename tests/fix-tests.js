@@ -60437,5 +60437,98 @@ t('Jetons : nom, type et journal en français (Saproling → Saprobionte, couleu
   return fr === 'Saprobionte' ? true : 'tokNameFr=' + fr;
 });
 
+
+t('Cultivate : une seule recherche pour choisir les 2 terrains de base (un engagé sur le champ, l’autre en main)', () => {
+  const s = H.game(db);
+  const cult = H.add(s, 'A', k('Cultivate'), 'hand');
+  const forest = H.add(s, 'A', k('Forest'), 'library');
+  const island = H.add(s, 'A', k('Island'), 'library');
+  H.add(s, 'A', k('Mountain'), 'library');
+  H.add(s, 'A', k('Plains'), 'library');
+  H.act(s, 'A', { type: 'cast', id: cult, free: true });
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp) return 'aucune fenêtre de recherche ouverte';
+  if (JSON.stringify(sp.dests) !== JSON.stringify(['bft', 'hand'])) return 'dests=' + JSON.stringify(sp.dests);
+  if (sp.n !== 2) return 'n=' + sp.n;
+  if (/IsRemembered/.test(sp.label || '')) return 'libellé brut : ' + sp.label;
+  if (!/terrain de base/.test(sp.label || '') || !/2 cartes/.test(sp.label || '')) return 'libellé : ' + sp.label;
+  H.act(s, 'A', { type: 'searchPick', id: forest });
+  if (!s.players.A.search) return 'la recherche doit rester ouverte après la 1re carte';
+  if (H.zone(s, forest) !== 'battlefield' || !s.cards[forest].tapped) return '1re carte : ' + H.zone(s, forest) + ' engagée=' + s.cards[forest].tapped;
+  H.act(s, 'A', { type: 'searchPick', id: island });
+  if (s.players.A.search) return 'la recherche doit se fermer après la 2e carte';
+  if (H.zone(s, island) !== 'hand') return '2e carte : ' + H.zone(s, island) + ' (main attendue)';
+  if (H.zone(s, cult) !== 'graveyard') return 'Cultivate : ' + H.zone(s, cult);
+  const log = (s.log || []).map((l) => String(l.msg || '')).join(' | ');
+  if (/IsRemembered|Land\.IsRemembered/.test(log)) return 'journal avec sélecteur brut';
+  return /mélange sa bibliothèque/.test(log) ? true : 'pas de mélange dans le journal';
+});
+
+t('Cultivate : une seule carte choisie → engagée sur le champ de bataille', () => {
+  const s = H.game(db);
+  const cult = H.add(s, 'A', k('Cultivate'), 'hand');
+  const forest = H.add(s, 'A', k('Forest'), 'library');
+  H.add(s, 'A', k('Island'), 'library');
+  H.add(s, 'A', k('Mountain'), 'library');
+  H.act(s, 'A', { type: 'cast', id: cult, free: true });
+  H.resolve(s);
+  H.act(s, 'A', { type: 'searchPick', id: forest });
+  H.act(s, 'A', { type: 'endLook' });
+  if (s.players.A.search) return 'recherche encore ouverte';
+  if (H.zone(s, forest) !== 'battlefield' || !s.cards[forest].tapped) return 'terrain : ' + H.zone(s, forest) + ' engagé=' + s.cards[forest].tapped;
+  return s.players.A.zones.hand.length === 0 ? true : 'main inattendue : ' + s.players.A.zones.hand.length;
+});
+
+t('Aventurière du Plumet blanc : ne propose que la créature engagée et dégage directement s’il n’y en a qu’une', () => {
+  const s = H.game(db);
+  const wp = H.add(s, 'A', k('White Plume Adventurer'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const sefris = H.add(s, 'A', k('Sefris of the Hidden Ways'), 'battlefield');
+  s.cards[wp].tapped = true; s.cards[bears].tapped = true; s.cards[sefris].tapped = false;
+  s.turn = { pid: 'B', n: 4, step: 'upkeep' }; s.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' });
+  let guard = 0;
+  while ((s.stack || []).length && !(s.choices || []).length && guard++ < 30) { const pid = s.prio.pid; H.act(s, pid, { type: 'pass' }); }
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucun choix alors que deux créatures sont engagées';
+  const items = ch.items || (ch.op && ch.op.items) || [];
+  if (items.length !== 2) return 'choix proposé : ' + items.length + ' (2 créatures engagées attendues)';
+  if (items.some((x) => x.key === s.cards[sefris].key)) return 'Sefris (dégagée) est proposé';
+  if (!/créature/.test(ch.q || '') || /permanent/.test(ch.q || '')) return 'titre : ' + ch.q;
+  if (/engagé/.test((items[0].label || ''))) return 'libellé : ' + items[0].label;
+  // une fois les deux créatures engagées dégagées, plus de choix ; une seule → automatique
+  const s2 = H.game(db);
+  const wp2 = H.add(s2, 'A', k('White Plume Adventurer'), 'battlefield');
+  const bears2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const sefris2 = H.add(s2, 'A', k('Sefris of the Hidden Ways'), 'battlefield');
+  s2.cards[wp2].tapped = true; s2.cards[bears2].tapped = false; s2.cards[sefris2].tapped = false;
+  s2.turn = { pid: 'B', n: 4, step: 'upkeep' }; s2.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'upkeep', pid: 'B' });
+  H.resolve(s2);
+  if ((s2.choices || []).length) return 'choix inutile avec une seule créature engagée';
+  if (s2.cards[wp2].tapped) return 'la seule créature engagée n’a pas été dégagée';
+  if (!s2.cards[bears2] || s2.cards[bears2].tapped) return 'une créature dégagée a été engagée';
+  return true;
+});
+
+t('Annuler pendant une recherche annule la carte complète (Cultivate)', () => {
+  const s = H.game(db);
+  s.players.B.online = false; s.players.B.deck = null;
+  const cult = H.add(s, 'A', k('Cultivate'), 'hand');
+  const forest = H.add(s, 'A', k('Forest'), 'library');
+  H.add(s, 'A', k('Island'), 'library');
+  H.add(s, 'A', k('Mountain'), 'library');
+  MT.State.apply(s, 'A', { type: 'cast', id: cult, free: true });
+  if (!s.players.A.search) return 'recherche non ouverte';
+  MT.State.apply(s, 'A', { type: 'searchPick', id: forest });
+  if (H.zone(s, forest) !== 'battlefield') return '1re carte non posée';
+  MT.State.apply(s, 'A', { type: 'undo' });
+  if (s.players.A.search) return 'recherche encore ouverte après annulation';
+  if (H.zone(s, cult) !== 'hand') return 'Cultivate : ' + H.zone(s, cult) + ' (main attendue)';
+  if (H.zone(s, forest) !== 'library') return 'forêt : ' + H.zone(s, forest) + ' (bibliothèque attendue)';
+  return H.zone(s, cult) === 'hand' ? true : 'état non restauré';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

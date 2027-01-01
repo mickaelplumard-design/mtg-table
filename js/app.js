@@ -6054,7 +6054,8 @@
       h = `<div>❓ ${manaTxt(ch.q)}</div><div class="row pick-opts imgs">${ids.map((id) => {
         const cc = V.cards && V.cards[id]; const dd0 = cc ? (DB[cc.key] || {}) : null;
         const im = dd0 ? (((artOf(cc.owner || cc.ctrl, cc.key) || {}).img) || dd0.img || '') : '';
-        return `<button class="mvopt" data-pickid="${esc(id)}"${im ? ` data-zimg="${esc(im)}" data-key="${esc(cc.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(cc ? cname(cc.key) : '?')}</span></button>`;
+        const pnom = cc ? cname(cc.key) : '?';
+        return `<button class="mvopt" data-pickid="${esc(id)}" aria-label="${esc(pnom)}"${im ? ` data-zimg="${esc(im)}" data-key="${esc(cc.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : `<span>${esc(pnom)}</span>`}</button>`;
       }).join('')}</div>`;
     } else if (myChoice() && myChoice().kind === 'pick' && dgnRoomPick() && dgnRoomPick().ch.cid === myChoice().cid) {
       // Choix de la salle suivante : il se fait directement dans la carte agrandie du donjon.
@@ -6071,7 +6072,7 @@
           const im = pickIm(o, i);
           const lab = ch.labels ? ch.labels[i] : (V.cards && V.cards[o] ? cname(V.cards[o].key) : String(o));
           const oc = V.cards && V.cards[o];
-          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}"${im ? ` data-zimg="${esc(im)}"` : ''}${im && oc ? ` data-key="${esc(oc.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${colorSymOfLabel(lab) ? manaLabelHTML(lab) : manaTxt(lab)}</span></button>`;
+          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}" aria-label="${esc(String(lab).replace(/[{}]/g, ''))}"${im ? ` data-zimg="${esc(im)}"` : ''}${im && oc ? ` data-key="${esc(oc.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : `<span>${colorSymOfLabel(lab) ? manaLabelHTML(lab) : manaTxt(lab)}</span>`}</button>`;
         };
         // Avec des illustrations, les cartes s'alignent à l'horizontale (défilement si besoin) ;
         // sans image, on garde la liste verticale de boutons.
@@ -6089,7 +6090,7 @@
         const dl = x.key ? (DB[x.key] || {}) : null; const cc = V.cards && V.cards[x.v];
         const im = dl ? (((cc && (artOf(cc.owner || cc.ctrl, x.key) || {}).img)) || dl.img || dl.imgBack || '') : '';
         const sv = multiSel.set.has(x.v);
-        return `<button class="mvopt ${sv ? 'primary' : ''}" data-mv="${esc(x.v)}" ${x.key ? `data-key="${esc(x.key)}"` : ''}${im ? ` data-zimg="${esc(im)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${sv ? '☑' : '☐'} ${esc(x.label)}</span></button>`;
+        return `<button class="mvopt ${sv ? 'primary' : ''}" data-mv="${esc(x.v)}" aria-label="${esc(x.label || '')}" ${x.key ? `data-key="${esc(x.key)}"` : ''}${im ? ` data-zimg="${esc(im)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : `<span>${sv ? '☑' : '☐'} ${esc(x.label)}</span>`}</button>`;
       }).join('')}</div>
         <div class="row"><button class="primary" data-mok="1">Valider (${multiSel.set.size})</button><button data-mnone="1">Aucun</button></div>`;
     } else if (myChoice() && myChoice().kind === 'ask') {
@@ -6163,12 +6164,13 @@
       const bys = new Set(pendingReveal.map((x) => (x && x.by != null ? x.by : null)));
       openModal({ type: 'reveal', keys: ks, by: bys.size === 1 ? [...bys][0] : null }); pendingReveal = null;
     }
-    if ((m.peek.length || mySearch) && !modal) openModal({ type: 'library' });
+    const peekLive = (m.peek || []).filter((id) => m.zones && m.zones.library && m.zones.library.includes(id));
+    if ((peekLive.length || mySearch) && !modal) openModal({ type: 'library' });
     { const scx = searchCtx(); if (scx && scx.other && !modal) openModal({ type: 'library' }); }
     // La fenêtre de bibliothèque ne sert qu'à chercher/regarder : dès qu'il n'y a plus de recherche
     // en cours (ni carte à regarder), elle doit disparaître — sans dépendre de wasSearch, qui restait
     // faux quand la fenêtre avait été ouverte avant l'arrivée de la recherche (fetchland).
-    if (modal && modal.type === 'library' && !m.searching && !(m.peek || []).length && !(searchCtx() && searchCtx().other)) {
+    if (modal && modal.type === 'library' && !m.searching && !peekLive.length && !(searchCtx() && searchCtx().other)) {
       fermerModalSansAction();
     }
     if (modal && modal.type === 'library' && m.search) modal.wasSearch = true;

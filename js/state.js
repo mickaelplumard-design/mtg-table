@@ -94,7 +94,7 @@
       if (!noRep && free <= 0 && s.phase === 'game' && MT.Rules && MT.Rules.drawRep && MT.Rules.drawRep(s, pid)) continue; // pioche remplacée (Uba Mask, Underrealm Lich) : avant le test de bibliothèque vide
       if (!p.zones.library.length) { if (s.phase === 'game' && MT.Rules && MT.Rules.drawWin && MT.Rules.drawWin(s, pid)) stop = true; break; } // Laboratory Maniac
       if (free > 0) free--; else if (s.phase === 'game' && MT.Rules && MT.Rules.drawMore) { const more = MT.Rules.drawMore(s, pid); if (more) { n += more; free = more; } }
-      { const cid = p.zones.library.shift(); p.zones.hand.push(cid); const cc = s.cards[cid]; if (cc) cc.drawnTurn = s.turn ? s.turn.n : 0; } done++;
+      { const cid = p.zones.library.shift(); p.zones.hand.push(cid); const cc = s.cards[cid]; if (cc) cc.drawnTurn = s.turn ? s.turn.n : 0; if (cid && p.peek && p.peek.includes(cid)) p.peek = p.peek.filter((x) => x !== cid); } done++;
       // « cards drawn this turn » (Sylvan Library) : marque la carte piochée
       if (s.phase === 'game' && MT.Rules && MT.Rules.onDraw) MT.Rules.onDraw(s, pid);
     }
@@ -612,7 +612,12 @@
     if (a.type === 'undo') { requestUndo(s, pid); return; }
     if (a.type === 'undoTurn') { requestUndoTurn(s, pid); return; }
     if (a.type === 'undoAnswer') { answerUndo(s, pid, !!a.yes); return; }
-    const histOn = s.phase === 'game' && s.turn && s.turn.step !== 'mulligan' && !NOHIST.includes(a.type);
+    // Une réponse à un choix / une recherche en cours (ou un Regard) fait partie de la résolution de la
+    // carte ou de la capacité qui l'a ouverte : elle ne crée pas sa propre étape d'annulation. « Annuler »
+    // remonte donc jusqu'à AVANT la carte complète (lancer + résolution + choix), pas seulement au dernier clic.
+    const pendAct = !!(s.players[pid] && ((s.players[pid].search) || ((s.players[pid].peek || []).length)))
+      || !!(s.choices && s.choices.some((c) => c && c.pid === pid));
+    const histOn = s.phase === 'game' && s.turn && s.turn.step !== 'mulligan' && !NOHIST.includes(a.type) && !pendAct;
     const snap = histOn ? snapshot(s) : null; const seq0 = s.seq;
     const t0 = s.turn ? { pid: s.turn.pid, n: s.turn.n } : null;   // tour AVANT l'action (entrée d'historique)
     s._man = !!(a.manual && s.phase === 'game'); s._manShown = false;
