@@ -3843,35 +3843,23 @@
   let locPending = 0;      // une mesure manquait : on redessine juste après (jamais plus de 2 fois)
 
   // ---------- Donjons : jeton de salle sur le plateau ----------
-  // Illustrations fournies par Micka pour les cartes de donjon, avec la position de chaque salle
-  // sur l'illustration (x, y en fraction de la largeur / hauteur de la carte).
+  // Cartes officielles françaises des quatre donjons (mêmes textes que les cartes papier) ;
+  // le nom de la salle courante est affiché dans un encadré à la couleur du joueur.
   const DGN_VIS = {
-    phandelver: { img: 'img/arts/sefris-solo-5c446a7f-lost-mine-of-phandelver.webp',
-      pos: [[0.50, 0.22], [0.26, 0.375], [0.73, 0.375], [0.16, 0.565], [0.48, 0.565], [0.85, 0.565], [0.50, 0.755]] },
-    madmage: { img: 'img/arts/sefris-solo-30d0398c-dungeon-of-the-mad-mage.webp',
-      pos: [[0.50, 0.19], [0.50, 0.265], [0.27, 0.36], [0.73, 0.37], [0.50, 0.48], [0.27, 0.57], [0.73, 0.58], [0.50, 0.70], [0.50, 0.81]] },
-    tomb: { img: 'img/arts/sefris-solo-d2ea2605-tomb-of-annihilation.webp',
-      pos: [[0.50, 0.205], [0.27, 0.37], [0.73, 0.47], [0.27, 0.545], [0.50, 0.735]] },
-    undercity: { img: 'img/arts/undercity-dungeon.webp',
-      pos: [[0.50, 0.235], [0.26, 0.355], [0.74, 0.355], [0.23, 0.49], [0.50, 0.485], [0.75, 0.49], [0.27, 0.62], [0.73, 0.62], [0.50, 0.785]] },
+    phandelver: { img: 'img/arts/donjon-phandelver-fr.webp',
+      labels: ['Entrée du souterrain', 'Repaire de gobelins', 'Tunnels de la mine', 'Réserve', 'Bassin obscur', 'Caverne fongique', 'Temple de Dumathoïn'] },
+    madmage: { img: 'img/arts/donjon-madmage-fr.webp',
+      labels: ['Portail béant', 'Niveau du donjon', 'Bazar gobelin', 'Cavernes tortueuses', 'Niveau perdu', 'Grottes de la pierre runique', 'Cimetière de Muiral', 'Mines profondes', 'Repaire du mage dément'] },
+    tomb: { img: 'img/arts/donjon-tomb-fr.webp',
+      labels: ['Entrée piégée', 'Voiles de terreur', 'Oubliette', 'Cellule ensablée', 'Berceau du dieu de la Mort'] },
+    undercity: { img: 'img/arts/donjon-undercity-fr.webp',
+      labels: ['Entrée secrète', 'Forge', 'Puits perdu', 'Piège !', 'Arène', 'Réserve', 'Archives', 'Catacombes', 'Trône des Trois Funestes'] },
   };
   function dgnDefOf(key) {
     try { const D = MT.Rules && MT.Rules.dungeons; return (D && D[key]) || null; } catch (e) { return null; }
   }
-  function dgnImage(key, def) {
-    // Illustration perso du joueur pour la carte de ce donjon (sauf Undercity : son art perso est L'initiative),
-    // sinon l'illustration embarquée.
-    if (key !== 'undercity') {
-      try {
-        const en = String((def && def.en) || '').trim().toLowerCase();
-        const a = en && XART && XART['n:' + en];
-        if (a && a.img) return a.img;
-      } catch (e) {}
-    }
-    const v = DGN_VIS[key]; return v ? v.img : '';
-  }
-  // Jeton posé sur le plateau du joueur qui est dans un donjon : l'illustration du donjon avec un marqueur
-  // à la couleur du joueur sur la salle où il se trouve (même carte en grand au zoom).
+  // Jeton posé sur le plateau du joueur qui est dans un donjon : la carte officielle du donjon
+  // avec un encadré du nom de la salle où il se trouve, à la couleur du joueur (pareil au zoom).
   function dgnInfos(pid) {
     const p = V && V.players && V.players[pid]; const dg = p && p.dungeon;
     if (!p || !dg) return null;
@@ -3880,17 +3868,16 @@
     const r = def && def.rooms[idx];
     const col = pcol(pid) || p.color || '#c9ced4';
     const vis = DGN_VIS[dg.key] || null;
-    const pos = (vis && vis.pos && vis.pos[idx]) || [0.5, 0.5];
-    return { p, dg, def, idx, r, col, img: dgnImage(dg.key, def), x: pos[0], y: pos[1],
-      nom: (r && r.n) || dg.roomName || dg.name || 'Donjon', dn: (def && def.name) || dg.name || '' };
+    const label = (vis && vis.labels && vis.labels[idx]) || (r && r.n) || dg.roomName || dg.name || 'Donjon';
+    return { p, dg, def, idx, r, col, img: vis ? vis.img : '', label };
   }
   function dgnCardHTML(pid) {
     const I = dgnInfos(pid); if (!I) return '';
-    return `<div class="dgncard" data-dgn-pid="${esc(pid)}" data-dgn-key="${esc(I.dg.key || '')}" style="--mk:${esc(I.col)}"><img src="${esc(I.img)}" alt="${esc(I.dn)} — ${esc(I.nom)}" draggable="false"><i class="dgn-mk" style="left:${(I.x * 100).toFixed(2)}%;top:${(I.y * 100).toFixed(2)}%"></i></div>`;
+    return `<div class="dgncard" data-dgn-pid="${esc(pid)}" data-dgn-key="${esc(I.dg.key || '')}" style="--mk:${esc(I.col)}"><img src="${esc(I.img)}" alt="${esc(I.label)}" draggable="false"><span class="dgn-label">${esc(I.label)}</span></div>`;
   }
   function dgnZoomHTML(pid) {
     const I = dgnInfos(pid); if (!I) return '';
-    return `<div class="zdgn" style="--mk:${esc(I.col)}"><img src="${esc(I.img)}" alt="${esc(I.dn)} — ${esc(I.nom)}" draggable="false"><i class="dgn-mk" style="left:${(I.x * 100).toFixed(2)}%;top:${(I.y * 100).toFixed(2)}%"></i></div>`;
+    return `<div class="zdgn" style="--mk:${esc(I.col)}"><img src="${esc(I.img)}" alt="${esc(I.label)}" draggable="false"><span class="dgn-label">${esc(I.label)}</span></div>`;
   }
   function localLayout(pid, mine) {
     const p = V.players[pid]; if (!p || !p.zones) return null;

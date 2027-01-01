@@ -2663,23 +2663,30 @@ html.txt-grand .sinfo { font-size: 15.5px; }
 html.txt-grand .stext { font-size: 14px; }
 html.txt-grand #modal .mb, html.txt-grand #modal .tgre { font-size: 15px; }
 
-/* ---------- Jeton de donjon : illustration du donjon + marqueur de la salle courante ---------- */
+/* ---------- Jeton de donjon : carte officielle FR + encadré du nom de la salle (couleur du joueur) ---------- */
 .dgncard { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); z-index: 14;
   width: calc(var(--cw) * 0.94); height: calc(var(--cw) * 0.94 * 1.4); box-sizing: border-box;
   overflow: hidden; cursor: default; line-height: 0; background: #12151a;
   border-radius: calc(var(--cw) * 0.055);
   box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--mk) 80%, #fff 20%), 0 2px 8px #000c; }
 .dgncard img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-.dgncard .dgn-mk, .zdgn .dgn-mk { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box;
-  border-radius: 50%; background: var(--mk, #fff); border-style: solid; border-color: #fff;
-  box-shadow: 0 0 0 1.5px #000c, 0 0 8px var(--mk, #fff); pointer-events: none; }
-.dgncard .dgn-mk { width: calc(var(--cw) * 0.20); height: calc(var(--cw) * 0.20); border-width: calc(var(--cw) * 0.028); }
+.dgncard .dgn-label { position: absolute; left: 50%; bottom: calc(var(--cw) * 0.055); transform: translateX(-50%);
+  width: max-content; max-width: 92%; box-sizing: border-box; padding: calc(var(--cw) * 0.026) calc(var(--cw) * 0.05);
+  font: 700 calc(var(--cw) * 0.105) / 1.12 system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: center;
+  color: var(--mk, #fff); background: rgba(10, 12, 16, .86); border: 1.5px solid var(--mk, #fff);
+  border-radius: calc(var(--cw) * 0.05); text-shadow: 0 1px 2px #000; pointer-events: none;
+  overflow-wrap: anywhere; white-space: normal; }
 /* Même carte du donjon en grand au zoom (survol ou appui long) */
 .zdgn { position: relative; width: 300px; box-sizing: border-box; overflow: hidden; line-height: 0;
   border-radius: 15px; background: #12151a;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--mk) 80%, #fff 20%), 0 10px 40px #000c; }
 .zdgn img { width: 100%; height: auto; display: block; pointer-events: none; }
-.zdgn .dgn-mk { width: 30px; height: 30px; border-width: 3.5px; box-shadow: 0 0 0 2px #000c, 0 0 12px var(--mk, #fff); }
+.zdgn .dgn-label { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+  width: max-content; max-width: 88%; box-sizing: border-box; padding: 6px 12px;
+  font: 700 15px / 1.15 system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: center;
+  color: var(--mk, #fff); background: rgba(10, 12, 16, .86); border: 2px solid var(--mk, #fff);
+  border-radius: 9px; text-shadow: 0 1px 3px #000; pointer-events: none;
+  overflow-wrap: anywhere; white-space: normal; }
 
 /* Recherche : compteur de cartes affichées + « Réinitialiser » (bibliothèque, cimetière, exil…),
    récapitulatif du mana manquant dans la fenêtre de paiement, « Révélée par » */
