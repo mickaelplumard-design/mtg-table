@@ -3930,7 +3930,7 @@
       const lab = (pk.vis.labels && pk.vis.labels[i]) || (r && r.n) || 'Salle';
       return `<button type="button" class="dgn-pick${sel === i ? ' sel' : ''}" data-dgn-room="${i}" style="left:${b[0] * 100}%;top:${b[1] * 100}%;width:${b[2] * 100}%;height:${b[3] * 100}%" aria-label="${esc(lab)}" title="${esc(lab)}"></button>`;
     }).join('') : '';
-    const foot = pk ? `<div class="zdgn-foot"><div class="zdgn-hint">${sel != null ? 'Salle choisie : ' + esc((pk.vis.labels && pk.vis.labels[sel]) || pk.def.rooms[sel].n) : 'Choisis la prochaine salle'}</div><div class="zdgn-btns"><button type="button" class="primary" data-dgn-ok="1"${sel == null ? ' disabled' : ''}>Valider</button></div></div>` : '';
+    const foot = pk ? `<div class="zdgn-foot"><div class="zdgn-hint">${sel != null ? 'Salle choisie : ' + esc((pk.vis.labels && pk.vis.labels[sel]) || pk.def.rooms[sel].n) : 'Choisis la prochaine salle'}</div><div class="zdgn-btns"><button type="button" class="primary" data-dgn-ok="1">Valider</button></div></div>` : '';
     return `<div class="zdgn${pk ? ' picking' : ''}" style="--mk:${esc(I.col)}"><div class="zdgn-art"><img src="${esc(I.img)}" alt="${esc(I.label)}" draggable="false">${dgnFrameHTML(I.box)}${picks}</div>${foot}</div>`;
   }
 
@@ -7630,7 +7630,12 @@
     const dgOk = e.target.closest('[data-dgn-ok]');
     if (dgOk) {
       const pk = dgnRoomPick();
-      if (!pk || !dgnPickSel || dgnPickSel.cid !== pk.ch.cid) return;
+      if (!pk) return;
+      if (!dgnPickSel || dgnPickSel.cid !== pk.ch.cid) {
+        const hint = zoomEl.querySelector('.zdgn-hint');
+        if (hint) hint.textContent = 'Choisis d’abord une salle';
+        return;
+      }
       const room = dgnPickSel.room, cid = pk.ch.cid;
       dgnPickSel = null; dgnPickAutoCid = ''; closeTouchZoom();
       act({ type: 'choose', cid, value: String(room) });
