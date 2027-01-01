@@ -96,6 +96,8 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 .small-note { font-size: 12px; margin: 8px 0; }
 .warn { color: #ffb36b; }
 .grid.search .card.match { box-shadow: 0 0 0 3px #4cd07d, 0 0 14px rgba(76, 208, 125, .8); cursor: pointer; }
+.grid.search .card.picked { box-shadow: 0 0 0 4px #5DB36B, 0 0 20px #5DB36Baa !important; transform: translateY(-2px); }
+.grid.search .card .okbadge.sel { background: #11181fee; color: #fff; border: 1px solid #5DB36B; font-size: 11px; }
 .grid.search .card.nomatch { opacity: .35; filter: grayscale(.7); }
 .tok-quick { flex-wrap: wrap; gap: 4px; }
 .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }

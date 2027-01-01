@@ -8715,10 +8715,25 @@
     const card = e.target.closest('.grid .card[data-id]');
     if (card && card.closest('.grid.search')) {
       if (card.classList.contains('match')) {
-        act({ type: 'searchPick', id: card.dataset.id });
-        // Ferme la fenêtre tout de suite : si la recherche continue, autoUI la rouvrira au rendu suivant.
-        fermerModalSansAction();
-        renderGame();
+        const sc = searchCtx(); const spNow = sc && sc.p && sc.p.search;
+        if (spNow && (spNow.n || 1) > 1) {
+          // Recherche multiple (ex. Culture) : on encadre les cartes choisies dans la fenêtre,
+          // puis « Valider » envoie toute la sélection d'un coup.
+          if (!Array.isArray(modal.sel) || modal.sKey !== [spNow.key || '', spNow.src || '', spNow.zone || '', spNow.n || 1, spNow.picked || 0].join('|')) {
+            modal.sKey = [spNow.key || '', spNow.src || '', spNow.zone || '', spNow.n || 1, spNow.picked || 0].join('|');
+            modal.sel = [];
+          }
+          const id = card.dataset.id, k = modal.sel.indexOf(id);
+          if (k >= 0) modal.sel.splice(k, 1);
+          else if (modal.sel.length >= spNow.n) { toast(`Tu ne peux choisir que ${spNow.n} cartes.`); return; }
+          else modal.sel.push(id);
+          renderModal();
+        } else {
+          act({ type: 'searchPick', id: card.dataset.id });
+          // Ferme la fenêtre tout de suite : si la recherche continue, autoUI la rouvrira au rendu suivant.
+          fermerModalSansAction();
+          renderGame();
+        }
       }
       else toast('Cette carte ne correspond pas à la recherche.');
       return;
@@ -9273,21 +9288,43 @@
       if (sp) {
         // Filtres : « Valides » (par défaut), « Tout » (toute la bibliothèque, pour la consulter), puis chaque type présent.
         const valid = lib.filter((id) => R().matchSearch(shim(), V.cards[id], sp));
+        const multi = (sp.n || 1) > 1;
+        const sKey = [sp.key || '', sp.src || '', sp.zone || '', sp.n || 1, sp.picked || 0].join('|');
+        if (!Array.isArray(modal.sel) || modal.sKey !== sKey) { modal.sKey = sKey; modal.sel = []; }
+        const destFr = (d) => ({ bft: 'engagé', bf: 'champ de bataille', hand: 'main', gy: 'cimetière', ex: 'exil', exile: 'exil', top: 'dessus', bottom: 'dessous', mark: 'retenue' }[d] || d || '');
         if (modal.ty == null) modal.ty = 'valid';
         const fill = () => {
           const base = modal.ty === 'valid' ? valid : lib;
           const ids = libFilter(base, modal.ty === 'valid' ? '' : modal.ty).sort((a, b) => (valid.includes(b) - valid.includes(a)) || cname(V.cards[a].key).localeCompare(cname(V.cards[b].key)));
           libNSet(ids.length, lib.length, !!modal.q || modal.ty !== 'valid');
-          $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { cls: valid.includes(id) ? 'match' : 'nomatch', inner: valid.includes(id) ? '<span class="okbadge">✓ valide</span>' : '' })).join('')
+          $('#libGrid').innerHTML = ids.map((id) => {
+            const k = multi ? modal.sel.indexOf(id) : -1;
+            const cls = (valid.includes(id) ? 'match' : 'nomatch') + (k >= 0 ? ' picked' : '');
+            let inner = valid.includes(id) ? '<span class="okbadge">✓ valide</span>' : '';
+            if (k >= 0) {
+              const ord = k === 0 ? '1er' : k === 1 ? '2e' : (k + 1) + 'e';
+              const dest = sp.dests ? sp.dests[Math.min((sp.picked || 0) + k, sp.dests.length - 1)] : '';
+              inner = `<span class="okbadge sel">✓ ${ord}${dest ? ' · ' + esc(destFr(dest)) : ''}</span>`;
+            }
+            return cardHTML(id, 'grid', { cls, inner });
+          }).join('')
             || `<span class="muted">${modal.q || modal.ty !== 'valid' ? 'Aucune carte ne correspond à ce filtre.' : inGy ? (inHand ? 'Aucune carte valide dans ta main.' : 'Aucune carte valide dans ton cimetière.') : 'Aucune carte valide dans ta bibliothèque.'}</span>`;
         };
+        const left = Math.max(0, sp.n - sp.picked - modal.sel.length);
+        const valider = multi ? `<button data-searchok class="primary" ${modal.sel.length ? '' : 'disabled'}>Valider (${modal.sel.length}/${sp.n})</button>` : '';
+        const fermer = multi && modal.sel.length && !sp.picked ? 'Annuler' : sp.picked ? 'Terminer' : 'Ne rien prendre';
         box.innerHTML = `<div class="mh"><h3>${inHand ? '✋ Main' : inGy ? '🪦 Cimetière' : sp.top ? '👁 Dessus de la bibliothèque' : '🔎 Recherche'}${sc0.other ? ' (Opposition Agent : bibliothèque adverse)' : ''} : ${esc(sp.label)}</h3>
-          ${sc0.other ? '<button data-searchdone class="primary">Ne rien trouver</button>' : `<button data-close class="primary">${sp.picked ? 'Terminer' : 'Ne rien prendre'}</button>`}</div>
+          ${sc0.other ? `<button data-searchdone class="${multi ? 'ghost' : 'primary'}">Ne rien trouver</button>${valider}` : `<button data-close class="${multi ? 'ghost' : 'primary'}">${fermer}</button>${valider}`}</div>
           ${tgreCard(sp.key, p)}
-          <div class="mb"><p class="muted" style="margin-top:0">${sp.n - sp.picked > 1 ? `Encore ${sp.n - sp.picked} cartes à prendre.` : 'Clique sur la carte à prendre.'} Les cartes valides sont marquées « ✓ valide ».${inGy ? (inHand ? ' « Tout » affiche toute ta main.' : ' « Tout » affiche tout ton cimetière.') : sp.top ? (sp.rest === 'gy' ? ' Les autres iront au cimetière.' : sp.rest ? ' Les autres iront au-dessous de la bibliothèque, dans un ordre aléatoire.' : '') : ' La bibliothèque sera mélangée automatiquement.'}</p>
+          <div class="mb"><p class="muted" style="margin-top:0">${multi ? `Choisis jusqu’à ${sp.n - sp.picked} carte${sp.n - sp.picked > 1 ? 's' : ''} (encadrées en vert avec leur numéro), puis appuie sur « Valider ».` : (left > 1 ? `Encore ${left} cartes à prendre.` : 'Clique sur la carte à prendre.')} Les cartes valides sont marquées « ✓ valide ».${inGy ? (inHand ? ' « Tout » affiche toute ta main.' : ' « Tout » affiche tout ton cimetière.') : sp.top ? (sp.rest === 'gy' ? ' Les autres iront au cimetière.' : sp.rest ? ' Les autres iront au-dessous de la bibliothèque, dans un ordre aléatoire.' : '') : ' La bibliothèque sera mélangée automatiquement.'}</p>
           ${libBar(lib, valid)}
           <div class="grid search" id="libGrid"></div></div>`;
         fill(); bindBar(fill, 'valid');
+        { const ok = box.querySelector('[data-searchok]'); if (ok) ok.onclick = () => {
+          if (!modal.sel || !modal.sel.length) return;
+          act({ type: 'searchPicks', ids: modal.sel.slice(), done: true });
+          fermerModalSansAction(); renderGame();
+        }; }
         { const nd = box.querySelector('[data-searchdone]'); if (nd) nd.onclick = () => { act({ type: 'searchDone' }); fermerModalSansAction(); renderGame(); }; }
         if (sc0.other) { const h = box.querySelector('.mb p.muted'); if (h) h.textContent = h.textContent.replace('La bibliothèque sera mélangée automatiquement.', 'Tu contrôles cette recherche (Opposition Agent) : tu choisis à la place de l’adversaire, ou « Ne rien trouver ».'); }
         else { const oaNow = (MT.Rules && MT.Rules._fg && MT.Rules._fg.oaCtrl && V) ? MT.Rules._fg.oaCtrl(V) : null;

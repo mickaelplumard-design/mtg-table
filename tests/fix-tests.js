@@ -60465,6 +60465,24 @@ t('Cultivate : une seule recherche pour choisir les 2 terrains de base (un engag
   return /mélange sa bibliothèque/.test(log) ? true : 'pas de mélange dans le journal';
 });
 
+t('Cultivate : searchPicks valide la sélection multiple (2 terrains d’un coup)', () => {
+  const s = H.game(db);
+  const cult = H.add(s, 'A', k('Cultivate'), 'hand');
+  const forest = H.add(s, 'A', k('Forest'), 'library');
+  const island = H.add(s, 'A', k('Island'), 'library');
+  H.add(s, 'A', k('Mountain'), 'library');
+  H.act(s, 'A', { type: 'cast', id: cult, free: true });
+  H.resolve(s);
+  if (!s.players.A.search) return 'aucune recherche ouverte';
+  H.act(s, 'A', { type: 'searchPicks', ids: [forest, island], done: true });
+  if (s.players.A.search) return 'la recherche doit être fermée après validation des 2 cartes';
+  if (H.zone(s, forest) !== 'battlefield' || !s.cards[forest].tapped) return '1re carte : ' + H.zone(s, forest) + ' engagée=' + s.cards[forest].tapped;
+  if (H.zone(s, island) !== 'hand') return '2e carte : ' + H.zone(s, island) + ' (main attendue)';
+  if (H.zone(s, cult) !== 'graveyard') return 'Cultivate : ' + H.zone(s, cult);
+  const log = (s.log || []).map((l) => String(l.msg || '')).join(' | ');
+  return /mélange sa bibliothèque/.test(log) ? true : 'pas de mélange dans le journal';
+});
+
 t('Cultivate : une seule carte choisie → engagée sur le champ de bataille', () => {
   const s = H.game(db);
   const cult = H.add(s, 'A', k('Cultivate'), 'hand');

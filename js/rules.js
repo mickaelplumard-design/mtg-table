@@ -31436,6 +31436,21 @@
         }
         searchPick(s, pid, a.id); return true;
       }
+      case 'searchPicks': {
+        if (!p.search || !Array.isArray(a.ids) || !a.ids.length) return true;
+        let qui = pid;
+        const oa = oaCtrl(s);
+        if (oa) {
+          const chercheur = Object.keys(s.players).find((x) => x !== oa && s.players[x] && s.players[x].searching && s.players[x].search);
+          if (chercheur) {
+            if (pid === oa) qui = chercheur;
+            else if (pid === chercheur) { warn(s, pid, `${pn(s, oa)} contrôle ta recherche (Opposition Agent) : c'est lui qui choisit.`); return true; }
+          }
+        }
+        for (const id of a.ids) { if (!p.search) break; searchPick(s, qui, id); }
+        if (a.done && p.search) finishSearch(s, qui);
+        return true;
+      }
       case 'endLook': if (p.search) { finishSearch(s, pid); return true; } return false;
       case 'choose': {
         const ch = (s.choices || []).find((x) => x.cid === a.cid);
