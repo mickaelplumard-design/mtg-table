@@ -3843,76 +3843,35 @@
   let locPending = 0;      // une mesure manquait : on redessine juste après (jamais plus de 2 fois)
 
   // ---------- Donjons : jeton de salle sur le plateau ----------
-  // Le moteur garde les définitions en anglais ; l'affichage des salles est en français.
-  const DGN_TXT_FR = {
-    'Scry 1.': 'Regard 1.',
-    'Scry 2.': 'Regard 2.',
-    'Scry 3.': 'Regard 3.',
-    'Create a 1/1 red Goblin creature token.': 'Créez un jeton de créature 1/1 rouge Gobelin.',
-    'Create a Treasure token.': 'Créez un jeton Trésor.',
-    'Put a +1/+1 counter on target creature.': 'Mettez un marqueur +1/+1 sur une créature ciblée.',
-    'Each opponent loses 1 life and you gain 1 life.': 'Chaque adversaire perd 1 point de vie et vous gagnez 1 point de vie.',
-    'Target creature gets -4/-0 until your next turn.': 'Une créature ciblée gagne -4/-0 jusqu’à votre prochain tour.',
-    'Draw a card.': 'Piochez une carte.',
-    'You gain 1 life.': 'Vous gagnez 1 point de vie.',
-    'Target creature can\'t attack until your next turn.': 'Une créature ciblée ne peut pas attaquer jusqu’à votre prochain tour.',
-    'Exile the top two cards of your library. You may play them.': 'Exilez les deux cartes du dessus de votre bibliothèque. Vous pouvez les jouer.',
-    'Create two 1/1 black Skeleton creature tokens.': 'Créez deux jetons de créature 1/1 noire Squelette.',
-    'Draw three cards and reveal them. You may cast one of them without paying its mana cost.': 'Piochez trois cartes et révélez-les. Vous pouvez en lancer une sans payer son coût de mana.',
-    'Each player loses 1 life.': 'Chaque joueur perd 1 point de vie.',
-    'Each player loses 2 life unless they discard a card.': 'Chaque joueur perd 2 points de vie à moins qu’il ne défausse une carte.',
-    'Discard a card and sacrifice an artifact, a creature, and a land.': 'Défaussez une carte et sacrifiez un artefact, une créature et un terrain.',
-    'Each player loses 2 life unless they sacrifice an artifact, a creature, or a land.': 'Chaque joueur perd 2 points de vie à moins qu’il ne sacrifie un artefact, une créature ou un terrain.',
-    'Create a 4/4 black God Horror creature token with deathtouch.': 'Créez un jeton de créature 4/4 noire Dieu et Horreur avec contact mortel.',
-    'Search your library for a basic land card, reveal it, put it into your hand, then shuffle.': 'Cherchez dans votre bibliothèque une carte de terrain de base, révélez-la, mettez-la dans votre main, puis mélangez.',
-    'Put two +1/+1 counters on target creature.': 'Mettez deux marqueurs +1/+1 sur une créature ciblée.',
-    'Target player loses 5 life.': 'Un joueur ciblé perd 5 points de vie.',
-    'Goad target creature.': 'Bravadez une créature ciblée.',
-    'Create a 4/1 black Skeleton creature token with menace.': 'Créez un jeton de créature 4/1 noire Squelette avec menace.',
-    'Reveal the top ten cards of your library. Put a creature card from among them onto the battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle.': 'Révélez les dix cartes du dessus de votre bibliothèque. Mettez sur le champ de bataille une carte de créature parmi elles avec trois marqueurs +1/+1 sur elle. Elle acquiert la défense talismanique jusqu’à votre prochain tour. Puis mélangez.',
+  // Illustrations fournies par Micka pour les cartes de donjon, avec la position de chaque salle
+  // sur l'illustration (x, y en fraction de la largeur / hauteur de la carte).
+  const DGN_VIS = {
+    phandelver: { img: 'img/arts/sefris-solo-5c446a7f-lost-mine-of-phandelver.webp',
+      pos: [[0.50, 0.22], [0.26, 0.375], [0.73, 0.375], [0.16, 0.565], [0.48, 0.565], [0.85, 0.565], [0.50, 0.755]] },
+    madmage: { img: 'img/arts/sefris-solo-30d0398c-dungeon-of-the-mad-mage.webp',
+      pos: [[0.50, 0.19], [0.50, 0.265], [0.27, 0.36], [0.73, 0.37], [0.50, 0.48], [0.27, 0.57], [0.73, 0.58], [0.50, 0.70], [0.50, 0.81]] },
+    tomb: { img: 'img/arts/sefris-solo-d2ea2605-tomb-of-annihilation.webp',
+      pos: [[0.50, 0.205], [0.27, 0.37], [0.73, 0.47], [0.27, 0.545], [0.50, 0.735]] },
+    undercity: { img: 'img/arts/undercity-dungeon.webp',
+      pos: [[0.50, 0.235], [0.26, 0.355], [0.74, 0.355], [0.23, 0.49], [0.50, 0.485], [0.75, 0.49], [0.27, 0.62], [0.73, 0.62], [0.50, 0.785]] },
   };
   function dgnDefOf(key) {
     try { const D = MT.Rules && MT.Rules.dungeons; return (D && D[key]) || null; } catch (e) { return null; }
   }
-  function dgnTexteFR(t) {
-    const s = String(t || '').trim(); if (!s) return '';
-    if (DGN_TXT_FR[s]) return DGN_TXT_FR[s];
-    const k = s.replace(/\s+/g, ' ').toLowerCase();
-    for (const en in DGN_TXT_FR) if (en.replace(/\s+/g, ' ').toLowerCase() === k) return DGN_TXT_FR[en];
-    return s;
-  }
-  // Position des salles du donjon : une rangée par « profondeur » (plus long chemin depuis l'entrée).
-  function dgnGeo(def) {
-    const n = def.rooms.length, depth = new Array(n).fill(0);
-    for (let it = 0; it < n; it++) {
-      let ch = false;
-      def.rooms.forEach((r, i) => { for (const j of (r.next || [])) if (j >= 0 && j < n && depth[j] < depth[i] + 1) { depth[j] = depth[i] + 1; ch = true; } });
-      if (!ch) break;
+  function dgnImage(key, def) {
+    // Illustration perso du joueur pour la carte de ce donjon (sauf Undercity : son art perso est L'initiative),
+    // sinon l'illustration embarquée.
+    if (key !== 'undercity') {
+      try {
+        const en = String((def && def.en) || '').trim().toLowerCase();
+        const a = en && XART && XART['n:' + en];
+        if (a && a.img) return a.img;
+      } catch (e) {}
     }
-    const layers = [];
-    for (let i = 0; i < n; i++) (layers[depth[i]] = layers[depth[i]] || []).push(i);
-    const L = layers.length, pos = {};
-    layers.forEach((lay, li) => {
-      const y = L > 1 ? 9 + li * (82 / (L - 1)) : 50;
-      const m = lay.length, step = Math.min(30, 64 / Math.max(1, m - 1));
-      lay.forEach((ri, k) => { pos[ri] = { x: 50 + (m > 1 ? (k - (m - 1) / 2) * step : 0), y }; });
-    });
-    return pos;
+    const v = DGN_VIS[key]; return v ? v.img : '';
   }
-  function dgnMapSVG(def, cur, zoom) {
-    if (!def || !def.rooms) return '';
-    const pos = dgnGeo(def), lines = [], nodes = [];
-    const RN = zoom ? 5.4 : 4.3, RC = zoom ? 7.9 : 7;
-    def.rooms.forEach((r, i) => { for (const j of (r.next || [])) if (pos[i] && pos[j]) lines.push(`<line x1="${pos[i].x.toFixed(1)}" y1="${pos[i].y.toFixed(1)}" x2="${pos[j].x.toFixed(1)}" y2="${pos[j].y.toFixed(1)}"/>`); });
-    def.rooms.forEach((r, i) => {
-      const q = pos[i]; if (!q) return;
-      const c = i === cur;
-      nodes.push(`<g class="dn${c ? ' cur' : ''}"><circle class="nd" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${(c ? RC : RN).toFixed(1)}"/>${zoom ? `<text x="${q.x.toFixed(1)}" y="${q.y.toFixed(1)}" dy=".36em" text-anchor="middle">${i + 1}</text>` : ''}</g>`);
-    });
-    return `<svg class="dgnmap" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g class="dl">${lines.join('')}</g>${nodes.join('')}</svg>`;
-  }
-  // Jeton posé sur le plateau du joueur qui est dans un donjon : carte « artefact » de la salle courante,
-  // avec la carte du donjon et un marqueur à la couleur du joueur sur la salle où il se trouve.
+  // Jeton posé sur le plateau du joueur qui est dans un donjon : l'illustration du donjon avec un marqueur
+  // à la couleur du joueur sur la salle où il se trouve (même carte en grand au zoom).
   function dgnInfos(pid) {
     const p = V && V.players && V.players[pid]; const dg = p && p.dungeon;
     if (!p || !dg) return null;
@@ -3920,27 +3879,18 @@
     const idx = def ? Math.max(0, Math.min(def.rooms.length - 1, dg.room | 0)) : 0;
     const r = def && def.rooms[idx];
     const col = pcol(pid) || p.color || '#c9ced4';
-    return { p, dg, def, idx, r, col, nom: (r && r.n) || dg.roomName || dg.name || 'Donjon', dn: (def && def.name) || dg.name || '', txt: dgnTexteFR(r ? r.t : '') };
+    const vis = DGN_VIS[dg.key] || null;
+    const pos = (vis && vis.pos && vis.pos[idx]) || [0.5, 0.5];
+    return { p, dg, def, idx, r, col, img: dgnImage(dg.key, def), x: pos[0], y: pos[1],
+      nom: (r && r.n) || dg.roomName || dg.name || 'Donjon', dn: (def && def.name) || dg.name || '' };
   }
   function dgnCardHTML(pid) {
     const I = dgnInfos(pid); if (!I) return '';
-    return `<div class="dgncard" data-dgn-pid="${esc(pid)}" data-dgn-key="${esc(I.dg.key || '')}" style="--mk:${esc(I.col)}">
-      <div class="dgn-name">${esc(I.nom)}</div>
-      <div class="dgn-art">${I.def ? dgnMapSVG(I.def, I.idx, false) : ''}</div>
-      <div class="dgn-type">Donjon — ${esc(I.dn)}</div>
-      <div class="dgn-txt">${manaTxt(I.txt)}</div>
-    </div>`;
+    return `<div class="dgncard" data-dgn-pid="${esc(pid)}" data-dgn-key="${esc(I.dg.key || '')}" style="--mk:${esc(I.col)}"><img src="${esc(I.img)}" alt="${esc(I.dn)} — ${esc(I.nom)}" draggable="false"><i class="dgn-mk" style="left:${(I.x * 100).toFixed(2)}%;top:${(I.y * 100).toFixed(2)}%"></i></div>`;
   }
   function dgnZoomHTML(pid) {
     const I = dgnInfos(pid); if (!I) return '';
-    const nb = I.def ? `${I.idx + 1} / ${I.def.rooms.length}` : '';
-    return `<div class="zdgn" style="--mk:${esc(I.col)}">
-      <div class="zd-name">${esc(I.nom)}</div>
-      <div class="zd-type">Donjon — ${esc(I.dn)}</div>
-      <div class="zd-map">${I.def ? dgnMapSVG(I.def, I.idx, true) : ''}</div>
-      <div class="zd-cap"><i class="zd-dot"></i>${esc(I.p.name || '')}${nb ? ` · salle ${nb}` : ''}</div>
-      <div class="zd-txt">${manaTxt(I.txt)}</div>
-    </div>`;
+    return `<div class="zdgn" style="--mk:${esc(I.col)}"><img src="${esc(I.img)}" alt="${esc(I.dn)} — ${esc(I.nom)}" draggable="false"><i class="dgn-mk" style="left:${(I.x * 100).toFixed(2)}%;top:${(I.y * 100).toFixed(2)}%"></i></div>`;
   }
   function localLayout(pid, mine) {
     const p = V.players[pid]; if (!p || !p.zones) return null;
@@ -4514,7 +4464,7 @@
         ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
         ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans l’Undercity à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
         ${p.blessing ? '<span class="chip badge-gold" title="Bénédiction de la cité (ascend), pour toute la partie">🏙 Bénédiction de la cité</span>' : ''}
-        ${p.dungeon ? `<span class="chip" title="Donjon en cours">🗺 ${esc(p.dungeon.name)} : ${esc(p.dungeon.roomName)}</span>` : ''}${p.dungeonsDone ? `<span class="chip" title="Donjons terminés">🗺✓ ${p.dungeonsDone}</span>` : ''}${pipsHTML(p.pool) ? `<span class="pool" title="Réserve de mana (se vide à chaque étape)">${pipsHTML(p.pool)}</span>` : ''}</span>`;
+        ${p.dungeonsDone ? `<span class="chip" title="Donjons terminés">🗺✓ ${p.dungeonsDone}</span>` : ''}${pipsHTML(p.pool) ? `<span class="pool" title="Réserve de mana (se vide à chaque étape)">${pipsHTML(p.pool)}</span>` : ''}</span>`;
   }
   function renderHud(seat, others) {
     const hud = $('#hud'); if (!hud) return;
