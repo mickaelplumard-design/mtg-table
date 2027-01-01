@@ -637,7 +637,12 @@
     function viderFile() { while (file.length) { const it = file.shift(); envoyerAction(it.a, it.v); } }
 
     (async () => {
-      const rep = await postSalle('/api/room', { code, state, pid: opts.pid, name: opts.name, color: opts.color, locals: [...locals] });
+      // Reprise : la salle existe déjà sur le serveur (souvent en mémoire ou en base).
+      // On la rejoint d'abord avec la petite requête « join » (comme un client qui se reconnecte),
+      // au lieu de renvoyer tout l'état par POST /api/room : plus rapide et sûr sur téléphone.
+      // Si le serveur ne la connaît plus (404), on la recrée avec l'état complet.
+      let rep = await postSalle(urlSalle(code, 'join'), { pid: opts.pid, name: opts.name, color: opts.color, host: true, viewPid: opts.pid });
+      if (rep.status === 404) rep = await postSalle('/api/room', { code, state, pid: opts.pid, name: opts.name, color: opts.color, locals: [...locals] });
       if (closed) return;
       if (rep.status === 0) { opts.onStatus('Serveur injoignable : impossible d’ouvrir la salle.', 'err'); return; }
       if (!rep.ok || !rep.j) { opts.onStatus((rep.j && rep.j.err) || 'Impossible d’ouvrir la salle.', 'err'); return; }

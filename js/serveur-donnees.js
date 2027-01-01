@@ -94,10 +94,10 @@
   const listeSaves = () => liste.slice();
   const supprimeesSrv = () => srvSupprimees;
   // État complet d'une partie, demandé au moment où l'on clique « Reprendre »
-  async function etat(code) {
+  async function etat(code, frais) {
     const cle = String(code || '').toUpperCase();
     if (!cle) return null;
-    if (etats.has(cle)) return etats.get(cle);
+    if (!frais && etats.has(cle)) return etats.get(cle);
     const d = await appeler('/saves/' + encodeURIComponent(cle));
     if (!d || !d.state) return null;
     const e = { code: d.code || cle, t: d.updated_at || Date.now(), state: d.state };

@@ -916,9 +916,10 @@
     if (prev && myCol && prev.color !== myCol) prev.color = myCol;
     if (!code) code = MT.Net.genCode(new Set([...lastRooms.map((r) => r.code), ...MT.Net.savedGames().map((g) => g.code)])); // mot pas déjà pris
     if (MT.Srv) MT.Srv.garderProfil(name, colorMemo(name) || LS.get('mt.accent', '') || '');
-    net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status, onRefus: (a) => { if (a && a.id) annulerEnVol(a.id); } });
+    try { net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status, onRefus: (a) => { if (a && a.id) annulerEnVol(a.id); } }); }
+    catch (e) { net = null; toast('Impossible de reprendre la partie. Recharge la page et réessaie.'); return; }
     try { if (MT.Live) MT.Live.attacher(net, name); } catch (e) { /* ignore */ }
-    LS.set('mt.lastroom', { code, role: 'host' });
+    try { LS.set('mt.lastroom', { code, role: 'host' }); } catch (e) { /* stockage plein : la reprise reste ouverte */ }
     sessionStorage.setItem('mt.backToRoom', '1'); // un F5 ramène ici (et reprend la partie)
     history.replaceState(null, '', location.pathname);
   }
@@ -929,20 +930,26 @@
   function reprendreSauvegarde(code, videMsg) {
     const cle = String(code || '').toUpperCase();
     const g = MT.Net.savedHost(cle);
-    if (g && g.state && !g.srvNewer) { clearInterval(roomsTimer); startHost(g.code, g.state); return; }
+    // Lance la reprise sans jamais laisser une exception bloquer le clic ni afficher un faux « serveur injoignable ».
+    const lancer = (c, s) => {
+      if (!c || !s) return false;
+      try { clearInterval(roomsTimer); startHost(c, s); return true; } catch (e) { toast('Impossible de reprendre la partie. Recharge la page et réessaie.'); return false; }
+    };
+    if (g && g.state && !g.srvNewer) { lancer(g.code, g.state); return; }
     if (MT.Srv && MT.Srv.etat) {
       toast('Reprise de la partie…');
-      MT.Srv.etat(cle).then((e) => {
-        if (e && e.state) { clearInterval(roomsTimer); startHost(e.code || cle, e.state); }
-        else if (g && g.state) { clearInterval(roomsTimer); startHost(g.code, g.state); }
+      // État frais du serveur : le cache local peut dater d'avant la dernière action.
+      MT.Srv.etat(cle, true).then((e) => {
+        if (e && e.state) { if (!lancer(e.code || cle, e.state) && g && g.state) lancer(g.code, g.state); }
+        else if (g && g.state) { if (!lancer(g.code, g.state)) toast(videMsg || 'Impossible de reprendre cette partie.'); }
         else toast(videMsg || 'Cette partie n’est plus disponible sur le serveur.');
       }).catch(() => {
-        if (g && g.state) { clearInterval(roomsTimer); startHost(g.code, g.state); }
+        if (g && g.state) { if (!lancer(g.code, g.state)) toast('Impossible de reprendre cette partie.'); }
         else toast('Serveur injoignable : impossible de reprendre cette partie.');
       });
       return;
     }
-    if (g && g.state) { clearInterval(roomsTimer); startHost(g.code, g.state); return; }
+    if (g && g.state) { lancer(g.code, g.state); return; }
     toast(videMsg || 'Aucune sauvegarde à reprendre pour cette salle.');
   }
   // Rechargement comme hôte dans la salle d'attente : le serveur fait foi. On reprend la main
