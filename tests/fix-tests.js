@@ -5300,8 +5300,8 @@ t('Homonyme Initiative : frappe en premier ≠ donjon', () => {
   const a = (MT.LEX_MATCH('Creatures you control have first strike.', '') || []).map((x) => x.fr);
   const b = (MT.LEX_MATCH('When you take the initiative, venture into Undercity.', '') || []).map((x) => x.fr);
   if (!a.includes('Initiative')) return 'first strike non détecté';
-  if (a.some((x) => /Undercity/i.test(x))) return 'first strike affiche le donjon';
-  if (!b.some((x) => /Undercity/i.test(x))) return 'donjon non détecté : ' + b.join(', ');
+  if (a.some((x) => /Souterrain|Undercity/i.test(x))) return 'first strike affiche le donjon';
+  if (!b.some((x) => /Souterrain/i.test(x))) return 'donjon non détecté : ' + b.join(', ');
   return true;
 });
 
@@ -60421,6 +60421,20 @@ t('Aventurière du Plumet blanc : rien sur la pile à l’entretien adverse sans
   if (!(s.stack || []).some((x) => x.key === k('White Plume Adventurer'))) return 'créature engagée : le déclencheur devrait être sur la pile';
   H.resolve(s);
   return !s.cards[wp].tapped && !(s.stack || []).length ? true : 'la créature n’a pas été dégagée';
+});
+
+t('Jetons : nom, type et journal en français (Saproling → Saprobionte, couleur traduite)', () => {
+  const db2 = Object.assign({}, db, { tsap: { key: 'tsap', name: 'Test Sapro', nameFr: 'Test Sapro', type: 'Sorcery', typeFr: 'Rituel', cost: '{G}', cmc: 1, colors: 'G', text: 'Create a 1/1 green Saproling creature token.', textFr: 'Créez un jeton de créature 1/1 verte Saprobionte.' } });
+  const s = H.game(db2); const me = H.add(s, 'A', 'tsap', 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: 'tsap', targets: [] }, 'Create a 1/1 green Saproling creature token.', s.cards[me]);
+  const tok = Object.values(s.cards).find((c) => c && c.token); if (!tok) return 'aucun jeton créé';
+  const d = s.db[tok.key] || {};
+  if (d.nameFr !== 'Saprobionte') return 'nameFr=' + d.nameFr;
+  if (!/Saprobionte/.test(d.typeFr || '')) return 'typeFr=' + d.typeFr;
+  const msg = (s.log || []).map((l) => String(l.msg || '')).join(' | ');
+  if (!/vert Saprobionte/.test(msg) || /green|Saproling/.test(msg)) return 'journal pas en français : ' + msg.slice(-220);
+  const fr = MT.Rules.tokNameFr('tok:gen:1/1 green saproling ');
+  return fr === 'Saprobionte' ? true : 'tokNameFr=' + fr;
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);

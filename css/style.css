@@ -2685,6 +2685,28 @@ html.txt-grand #modal .mb, html.txt-grand #modal .tgre { font-size: 15px; }
   background: color-mix(in srgb, var(--mk) 7%, transparent);
   -webkit-backdrop-filter: brightness(1.14) saturate(1.08); backdrop-filter: brightness(1.14) saturate(1.08);
   box-shadow: 0 0 0 2px #000e, 0 0 0 700px rgba(6, 8, 12, .52), inset 0 0 0 1.5px #fff6; }
+.zdgn-art { position: relative; line-height: 0; }
+/* Choix de la salle suivante : les salles accessibles sont cliquables dans la carte agrandie */
+.zdgn.picking { line-height: normal; }
+.zdgn .dgn-pick { position: absolute; box-sizing: border-box; z-index: 3; padding: 0; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none; border: 4.5px solid var(--mk, #fff); border-radius: 8px;
+  background: color-mix(in srgb, var(--mk) 10%, transparent);
+  -webkit-backdrop-filter: brightness(1.08) saturate(1.05); backdrop-filter: brightness(1.08) saturate(1.05);
+  box-shadow: 0 0 0 2px #000e, inset 0 0 0 1.5px #fff6;
+  transition: background .12s, box-shadow .12s, -webkit-backdrop-filter .12s, backdrop-filter .12s; }
+.zdgn .dgn-pick:hover, .zdgn .dgn-pick:focus-visible { outline: none; background: color-mix(in srgb, var(--mk) 22%, transparent);
+  -webkit-backdrop-filter: brightness(1.16) saturate(1.10); backdrop-filter: brightness(1.16) saturate(1.10); }
+.zdgn .dgn-pick.sel { background: color-mix(in srgb, var(--mk) 36%, transparent);
+  box-shadow: 0 0 0 2px #000e, 0 0 0 5px #fff, 0 0 16px 4px color-mix(in srgb, var(--mk) 85%, transparent), inset 0 0 0 2px #fff9;
+  -webkit-backdrop-filter: brightness(1.28) saturate(1.18); backdrop-filter: brightness(1.28) saturate(1.18); }
+.zdgn .dgn-pick.sel::after { content: '✓'; position: absolute; right: 5px; top: 5px; width: 22px; height: 22px;
+  border-radius: 50%; background: var(--mk, #fff); color: #111; font-size: 14px; font-weight: 900; line-height: 22px;
+  text-align: center; box-shadow: 0 0 0 2px #000b; }
+.zdgn-foot { padding: 10px 10px 12px; background: #1b2027; border-top: 1px solid #3a434f; text-align: center; line-height: 1.3; }
+.zdgn-hint { color: #d6dbe2; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.zdgn-btns { display: flex; justify-content: center; gap: 8px; }
+.zdgn-btns button.primary { min-width: 120px; height: 40px; font-size: 15px; }
+.zdgn-btns button.primary:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Recherche : compteur de cartes affichées + « Réinitialiser » (bibliothèque, cimetière, exil…),
    récapitulatif du mana manquant dans la fenêtre de paiement, « Révélée par » */

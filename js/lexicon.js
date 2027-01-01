@@ -74,7 +74,7 @@
     ['Taxe de commandant', 'Commander tax', 'Chaque fois que tu lances ton commandant depuis la zone de commandement, il coûte {2} de plus que la fois précédente.', 'concept'],
     ['Blessures de commandant', 'Commander damage', 'Un joueur qui a reçu 21 blessures de combat d’un même commandant perd la partie.', 'concept'],
     ['Monarque', 'Monarch', 'Le monarque pioche une carte de plus à son étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.', 'concept'],
-    ['Initiative (Undercity)', 'Initiative', 'Tu entres dans l’Undercity (donjon). Un joueur qui t’inflige des blessures de combat prend l’initiative.', 'concept'],
+    ['Initiative (Souterrain)', 'Initiative', 'Tu entres dans le Souterrain (donjon). Un joueur qui t’inflige des blessures de combat prend l’initiative.', 'concept'],
     ['Bénédiction de la cité', 'City’s blessing / Ascend', 'Avec l’ascension, si tu contrôles 10 permanents ou plus, tu obtiens la bénédiction de la cité pour le reste de la partie.', 'kw'],
     ['Commettre un crime', 'Commit a crime / Commits a crime', 'Tu commets un crime quand un sort ou une capacité que tu contrôles cible un adversaire, un permanent qu’il contrôle ou une carte de son cimetière. Les capacités « quand vous commettez un crime » se déclenchent alors.', 'action'],
     ['Regard', 'Scry', 'Regard N : regarde les N cartes du dessus de ta bibliothèque, mets-en autant que tu veux au-dessous et le reste dessus dans l’ordre de ton choix.', 'action'],
@@ -268,7 +268,7 @@
   // notions générales : en bulle seulement si c'est une mécanique utile
   MT.LEX_CONCEPT_OK = new Set(['monarch', 'energy', 'poison', 'experience', 'party', 'initiative', "city's blessing", 'commander tax', 'commander damage', 'incubator', 'station', 'venture', 'devotion']);
   // homonymes : « Initiative » = frappe en premier OU le donjon « The Initiative »
-  MT.LEX_GUARD = { 'Initiative (Undercity)': function (en, fr) { return /undercity|donjon|the initiative/i.test(String(en) + ' ' + String(fr)); } };
+  MT.LEX_GUARD = { 'Initiative (Souterrain)': function (en, fr) { return /undercity|donjon|the initiative/i.test(String(en) + ' ' + String(fr)); } };
   MT.LEX_CATS = { kw: 0, action: 1, word: 2, concept: 3 };
   // Renvoie les termes présents sur la carte, triés : capacités à mot-clé, actions, mots de capacité, notions.
   MT.LEX_MATCH = function (enText, frText, max) {

@@ -145,7 +145,7 @@
     c.x = 0.02 + Math.random() * 0.8; c.y = 0.1 + Math.random() * 0.5;
   }
 
-  function cardName(s, c) { const d = s.db[c.key]; return d ? (d.nameFr || d.name) : '?'; }
+  function cardName(s, c) { const d = s.db[c.key]; if (!d) return '?'; let n = d.nameFr || d.name; if (n === d.name && /^tok:gen:/.test(c.key || '') && MT.Rules && MT.Rules.tokNameFr) { const f = MT.Rules.tokNameFr(c.key); if (f) n = f; } return n; }
 
   // Position d'un équipement / aura attaché : cascade dans le coin HAUT-DROITE de l'hôte.
   // La place manquait au-dessus quand l'hôte est dans la rangée du haut : tous les équipements

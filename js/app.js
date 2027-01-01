@@ -387,7 +387,7 @@
     return { p: m, other: false };
   };
   const isHost = () => net && net.isHost;
-  const cname = (key) => { const d = DB[key]; return d ? (d.nameFr || d.name) : 'carte inconnue'; };
+  const cname = (key) => { const d = DB[key]; if (!d) return 'carte inconnue'; let n = d.nameFr || d.name; if (n === d.name && /^tok:gen:/.test(key || '') && MT.Rules && MT.Rules.tokNameFr) { const f = MT.Rules.tokNameFr(key); if (f) n = f; } return n; };
 
   // ---------- Signalement de bugs : enregistré en base par le serveur (/api/bug) ----------
   const envoyerSignalement = (pseudo, desc, ctx) => fetch('/api/bug', {
@@ -1982,6 +1982,16 @@
     // (type, texte, coût). Sans ça, V.db ne contient que des fiches allégées : les types sont
     // vides, donc aucun sort ciblé ne trouve de cible légale.
     if (V && DB) V.db = Object.assign({}, V.db || {}, DB);
+    // Jetons créés avant la traduction : on remet leur nom et leur type en français dans la vue.
+    if (V && V.db) {
+      for (const k in V.db) {
+        if (k.indexOf('tok:gen:') !== 0) continue;
+        const d = V.db[k];
+        if (!d || d.nameFr !== d.name || !(MT.Rules && MT.Rules.tokNameFr)) continue;
+        const f = MT.Rules.tokNameFr(k);
+        if (f) { d.nameFr = f; if (d.typeFr) d.typeFr = d.typeFr.replace(/— .*$/, '— ' + f); }
+      }
+    }
     // Une fiche sans type n'est jamais ciblable : on complète la vue avec la table de types
     // (données Forge/Scryfall) et on signale ce qui resterait vide.
     if (V && V.db) {
@@ -3887,9 +3897,34 @@
     const I = dgnInfos(pid); if (!I) return '';
     return `<div class="dgncard" data-dgn-pid="${esc(pid)}" data-dgn-key="${esc(I.dg.key || '')}" style="--mk:${esc(I.col)}"><img src="${esc(I.img)}" alt="${esc(I.label)}" draggable="false">${dgnFrameHTML(I.box)}</div>`;
   }
+  // Choix de la salle suivante : la décision se fait directement sur la carte agrandie du donjon.
+  let dgnPickSel = null;     // { cid, room } : salle candidate sélectionnée
+  let dgnPickAutoCid = '';   // dernier choix de salle pour lequel l'agrandissement a été ouvert
+  function dgnRoomPick() {
+    if (!V || !PID) return null;
+    const ch = (V.choices || []).find((x) => x.pid === PID) || null;
+    if (!ch || !ch.op || ch.op.op !== 'venture' || ch.op.kind !== 'room') return null;
+    const p = V.players && V.players[PID]; const dg = p && p.dungeon;
+    if (!p || !dg) return null;
+    const def = dgnDefOf(dg.key); const vis = DGN_VIS[dg.key];
+    if (!def || !vis || !Array.isArray(vis.boxes)) return null;
+    const cur = def.rooms[Math.max(0, Math.min(def.rooms.length - 1, dg.room | 0))];
+    const opts = (ch.options || []).map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < def.rooms.length && vis.boxes[i]);
+    if (!opts.length) return null;
+    if (cur && Array.isArray(cur.next) && cur.next.length && !opts.some((i) => cur.next.includes(i))) return null;
+    return { ch, dg, def, vis, opts };
+  }
   function dgnZoomHTML(pid) {
     const I = dgnInfos(pid); if (!I) return '';
-    return `<div class="zdgn" style="--mk:${esc(I.col)}"><img src="${esc(I.img)}" alt="${esc(I.label)}" draggable="false">${dgnFrameHTML(I.box)}</div>`;
+    const pk = pid === PID ? dgnRoomPick() : null;
+    const sel = pk && dgnPickSel && dgnPickSel.cid === pk.ch.cid ? dgnPickSel.room : null;
+    const picks = pk ? pk.opts.map((i) => {
+      const b = pk.vis.boxes[i]; const r = pk.def.rooms[i];
+      const lab = (pk.vis.labels && pk.vis.labels[i]) || (r && r.n) || 'Salle';
+      return `<button type="button" class="dgn-pick${sel === i ? ' sel' : ''}" data-dgn-room="${i}" style="left:${b[0] * 100}%;top:${b[1] * 100}%;width:${b[2] * 100}%;height:${b[3] * 100}%" aria-label="${esc(lab)}" title="${esc(lab)}"></button>`;
+    }).join('') : '';
+    const foot = pk ? `<div class="zdgn-foot"><div class="zdgn-hint">${sel != null ? 'Salle choisie : ' + esc((pk.vis.labels && pk.vis.labels[sel]) || pk.def.rooms[sel].n) : 'Choisis la prochaine salle'}</div><div class="zdgn-btns"><button type="button" class="primary" data-dgn-ok="1"${sel == null ? ' disabled' : ''}>Valider</button></div></div>` : '';
+    return `<div class="zdgn${pk ? ' picking' : ''}" style="--mk:${esc(I.col)}"><div class="zdgn-art"><img src="${esc(I.img)}" alt="${esc(I.label)}" draggable="false">${dgnFrameHTML(I.box)}${picks}</div>${foot}</div>`;
   }
 
   function localLayout(pid, mine) {
@@ -4324,7 +4359,7 @@
     return `<span class="kwtags" title="${esc(all)}">${shown.map(([, ic, , full]) => `<span class="kwt" title="${esc(full)}"><i>${ic}</i></span>`).join('')}${tags.length > max ? `<span class="kwt more" title="${esc(all)}">+${tags.length - shown.length}</span>` : ''}</span>`;
   }
   // Bulles d'explication des mots-clés à droite du zoom (ceux du texte + ceux donnés par d'autres cartes)
-  const KW_SKIP = new Set(['Rituel', 'Éphémère', 'Créature', 'Artefact', 'Enchantement', 'Planeswalker', 'Bataille', 'Terrain', 'Terrain de base', 'Permanent', 'Sort', 'Pile', 'Priorité', 'Cible', 'Champ de bataille', 'Cimetière', 'Bibliothèque', 'Zone de commandement', 'Commandant', 'Identité de couleur', 'Valeur de mana', 'Mana incolore', 'Réserve de mana', 'Mulligan', 'Force / endurance', 'Blessures', 'Mourir', 'Détruire', 'Renvoyer', 'Défausser', 'Révéler', 'Propriétaire / contrôleur', 'Copie', 'Défaite', 'Jeton', 'Légendaire', 'Engager / dégager', 'Sacrifier', 'Exiler', 'Contrecarrer', 'Mal d’invocation', 'Aura', 'Saga', 'Véhicule', 'Initiative (Undercity)', 'Blessures de commandant', 'Taxe de commandant', 'Loyauté', 'Double face / transformer', 'Face cachée', 'Marqueur +1/+1', 'Marqueur -1/-1']);
+  const KW_SKIP = new Set(['Rituel', 'Éphémère', 'Créature', 'Artefact', 'Enchantement', 'Planeswalker', 'Bataille', 'Terrain', 'Terrain de base', 'Permanent', 'Sort', 'Pile', 'Priorité', 'Cible', 'Champ de bataille', 'Cimetière', 'Bibliothèque', 'Zone de commandement', 'Commandant', 'Identité de couleur', 'Valeur de mana', 'Mana incolore', 'Réserve de mana', 'Mulligan', 'Force / endurance', 'Blessures', 'Mourir', 'Détruire', 'Renvoyer', 'Défausser', 'Révéler', 'Propriétaire / contrôleur', 'Copie', 'Défaite', 'Jeton', 'Légendaire', 'Engager / dégager', 'Sacrifier', 'Exiler', 'Contrecarrer', 'Mal d’invocation', 'Aura', 'Saga', 'Véhicule', 'Initiative (Souterrain)', 'Blessures de commandant', 'Taxe de commandant', 'Loyauté', 'Double face / transformer', 'Face cachée', 'Marqueur +1/+1', 'Marqueur -1/-1']);
   const KW_LEX = { 'Protection (ward)': 'Parade', 'Ne peut pas être bloquée': null, 'Bouclier de régénération': 'Régénération', 'Flétrissure': null };
   // Même emoji que la pastille de la carte, pour reconnaître le mot-clé d'un coup d'œil dans le zoom
   const KW_ICON = (() => {
@@ -4471,7 +4506,7 @@
         <span class="hwrap">${playerCtrsHTML(p, pid)}
         ${handInfo}${cmd}
         ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
-        ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans l’Undercity à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
+        ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans le Souterrain à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
         ${p.blessing ? '<span class="chip badge-gold" title="Bénédiction de la cité (ascend), pour toute la partie">🏙 Bénédiction de la cité</span>' : ''}
         ${p.dungeonsDone ? `<span class="chip" title="Donjons terminés">🗺✓ ${p.dungeonsDone}</span>` : ''}${pipsHTML(p.pool) ? `<span class="pool" title="Réserve de mana (se vide à chaque étape)">${pipsHTML(p.pool)}</span>` : ''}</span>`;
   }
@@ -4797,8 +4832,16 @@
         const c = trLine[q]; if (c) return `« ${c} »`;
         frLine(q); return all;
       });
+      // Anciennes lignes du journal restées en anglais (avant la traduction des donjons et des jetons) :
+      // on les remet en français à l'affichage pour ne pas laisser d'anglais dans l'historique.
+      const legacyFr = (m) => String(m || '')
+        .replace(/\bUndercity\b/g, 'Souterrain')
+        .replace(/Search your library for a basic land card, reveal it, put it into your hand, then shuffle\.?/gi, 'Cherchez dans votre bibliothèque une carte de terrain de base, révélez-la, mettez-la dans votre main, puis mélangez.')
+        .replace(/(\d+) jeton\(s\) (\d+\/\d+) ([A-Za-z ]+?) ([A-Za-z][A-Za-z' -]*?) créé\(s\)\./g, (all, n, p, col, nm) => {
+          try { const f = MT.Rules && MT.Rules.frTokDesc ? MT.Rules.frTokDesc(col + ' ' + nm) : (col + ' ' + nm); return `${+n > 1 ? n + ' jetons' : 'un jeton'} ${p} ${f} ${+n > 1 ? 'créés' : 'créé'}.`; } catch (e) { return all; }
+        });
       // Les coûts cités dans le journal passent par manaTxt : « {U} » devient une pastille bleue
-      let msg = manaTxt(localize(frAbil(l.msg))).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
+      let msg = manaTxt(localize(legacyFr(frAbil(l.msg)))).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
       // La main du journal est celle à peau claire (✋🏻), pas la main jaune par défaut.
       msg = msg.replace(/\u270B(?!\u{1F3FB})/gu, '\u270B\u{1F3FB}');
       if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? pcol(l.pid) : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
@@ -5133,7 +5176,13 @@
   }
   // Engager une source de mana (demande la couleur si plusieurs choix)
   function tapForMana(id, x, y) {
-    const c = V.cards[id]; const units = R().manaUnits(shim(), c);
+    const c = V.cards[id];
+    if (R().canTapForMana && !R().canTapForMana(shim(), c)) {
+      const why = c.tapped ? 'déjà engagé' : (c.sick && !(R().kwOf(shim(), c) || {}).haste ? 'mal d’invocation' : 'pas disponible');
+      toast(`${cname(c.key)} ne peut pas produire de mana maintenant (${why}).`);
+      return true;
+    }
+    const units = R().manaUnits(shim(), c);
     // Capacité de mana accordée à ce terrain par un effet (Emrakul, the Exigent Doom : « {T}: Add {C}{C} »
     // en plus de ses capacités) : le joueur choisit entre sa production habituelle et l'octroi.
     const gr = R().grantedMana ? R().grantedMana(shim(), c) : null;
@@ -6007,6 +6056,9 @@
         const im = dd0 ? (((artOf(cc.owner || cc.ctrl, cc.key) || {}).img) || dd0.img || '') : '';
         return `<button class="mvopt" data-pickid="${esc(id)}"${im ? ` data-zimg="${esc(im)}" data-key="${esc(cc.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(cc ? cname(cc.key) : '?')}</span></button>`;
       }).join('')}</div>`;
+    } else if (myChoice() && myChoice().kind === 'pick' && dgnRoomPick() && dgnRoomPick().ch.cid === myChoice().cid) {
+      // Choix de la salle suivante : il se fait directement dans la carte agrandie du donjon.
+      h = '🗺 Choisis la prochaine salle sur le donjon.';
     } else if (myChoice() && myChoice().kind === 'pick') {
       big = true; const ch = myChoice();
       // Choix portant sur des cartes (ou étiqueté) : on montre l'image, comme les menus à options multiples
@@ -6093,6 +6145,7 @@
     }
     if (bottomLeft) big = true;
     b.hidden = !h; b.innerHTML = h; b.classList.toggle('big', big); b.classList.toggle('prioask', prioAsk); b.classList.toggle('waitask', waitAsk);
+    syncDgnPickZoom();
   }
 
   function autoUI() {
@@ -6441,6 +6494,7 @@
       return;
     }
     if (card.classList.contains('dgncard')) { // jeton de donjon : la carte de la salle en grand, avec le marqueur
+      if (card.dataset.dgnPid === PID && dgnRoomPick()) { openDgnPickZoom(); return; }
       const zhtml = dgnZoomHTML(card.dataset.dgnPid);
       if (!zhtml) { masquerApercu(); return; }
       const x = e.clientX, y = e.clientY;
@@ -6760,6 +6814,34 @@
     // Rien n'a pu être construit (pastille sans illustration) : on ne laisse pas l'écran assombri
     setTimeout(() => { if (zoomEl.hidden && zoomEl.classList.contains('touch')) closeTouchZoom(); }, 800);
   }
+  function openDgnPickZoom() {
+    const pk = dgnRoomPick(); if (!pk) return false;
+    if (dgnPickSel && dgnPickSel.cid !== pk.ch.cid) dgnPickSel = null;
+    clearTimeout(zoomT); annulerFermetureApercu(); zoomFor = null;
+    zoomCopyEl.hidden = true;
+    zoomEl.classList.remove('wide', 'pinned', 'haskw');
+    zoomEl.classList.add('touch');
+    zoomEl.style.scale = '';
+    zoomPinch = 1;
+    zoomEl.innerHTML = dgnZoomHTML(PID);
+    zoomBg.hidden = false; zoomBar.hidden = true;
+    zoomEl.hidden = false;
+    fitTouchZoom();
+    zoomArmed = false; lpCard = null;
+    return true;
+  }
+  // Ouvre l'agrandissement interactif dès qu'un choix de salle de donjon attend le joueur.
+  function syncDgnPickZoom() {
+    const pk = dgnRoomPick();
+    if (!pk) {
+      dgnPickAutoCid = ''; dgnPickSel = null;
+      if (!zoomEl.hidden && zoomEl.classList.contains('touch') && zoomEl.querySelector('.zdgn.picking')) closeTouchZoom();
+      return;
+    }
+    if (dgnPickAutoCid === pk.ch.cid) return;
+    dgnPickAutoCid = pk.ch.cid; dgnPickSel = null;
+    openDgnPickZoom();
+  }
   // Toucher sans glisser une carte en jeu : aperçu, sauf pendant un choix (cible, attaque, blocage, défausse…) où le toucher agit.
   const touchActs = () => targeting || myChoice() || bottomLeft || attackMode() || blockMode() || selAtk;
   function touchTap(d, e) {
@@ -6919,6 +7001,8 @@
     }, { passive: false });
     el.addEventListener('touchend', (e) => {
       if (!zoomEl.classList.contains('touch') && el === zoomEl) return;
+      // Salle de donjon / bouton Valider dans l'agrandissement : on laisse le clic natif faire son travail.
+      if (el === zoomEl && e.target && e.target.closest && e.target.closest('.dgn-pick, [data-dgn-ok], .zdgn-foot')) { swipe0 = null; return; }
       e.preventDefault();
       // Glisser horizontalement sur la carte : illustration précédente / suivante (il n'y a pas de
       // flèches au doigt). Un glissement ne referme donc pas l'agrandissement.
@@ -7462,6 +7546,29 @@
       if (!memeAppui && Date.now() - menuOpenedAt > menuGuardMs) hideMenu();
     }
     if (!V) return;
+    const dgPick = e.target.closest('.dgn-pick');
+    if (dgPick) {
+      const pk = dgnRoomPick(); if (!pk) return;
+      const r = +dgPick.dataset.dgnRoom;
+      dgnPickSel = { cid: pk.ch.cid, room: r };
+      zoomEl.querySelectorAll('.dgn-pick').forEach((x) => x.classList.toggle('sel', +x.dataset.dgnRoom === r));
+      const hint = zoomEl.querySelector('.zdgn-hint');
+      const lab = (pk.vis.labels && pk.vis.labels[r]) || (pk.def.rooms[r] && pk.def.rooms[r].n) || '';
+      if (hint) hint.textContent = 'Salle choisie : ' + lab;
+      const ok = zoomEl.querySelector('[data-dgn-ok]'); if (ok) ok.disabled = false;
+      return;
+    }
+    const dgOk = e.target.closest('[data-dgn-ok]');
+    if (dgOk) {
+      const pk = dgnRoomPick();
+      if (!pk || !dgnPickSel || dgnPickSel.cid !== pk.ch.cid) return;
+      const room = dgnPickSel.room, cid = pk.ch.cid;
+      dgnPickSel = null; dgnPickAutoCid = ''; closeTouchZoom();
+      act({ type: 'choose', cid, value: String(room) });
+      return;
+    }
+    const dgCard = e.target.closest('.dgncard');
+    if (dgCard && dgnRoomPick() && dgCard.dataset.dgnPid === PID) { e.preventDefault(); openDgnPickZoom(); return; }
     const tb = e.target.closest('[data-tgt]');
     if (tb) { const it = V.stack.find((x) => x.sid === tb.dataset.tgt); if (it) { if (targeting) targeting.reduced = false; startTargeting(it); } return; }
     if (selAtk && attackMode()) {
@@ -9323,7 +9430,7 @@
         <li>Survole une carte : elle s’affiche en grand à côté de la souris (désactivable dans ⚙).</li>
         <li>Attaque : clique sur une créature, puis choisis sa cible dans le bandeau (ou clique sur le planeswalker / le nom du joueur). Les attaquants passent en première ligne, les bloqueurs se placent en face. Flèches rouges = attaques, bleues = blocages.</li>
         <li>Les plateaux adverses sont affichés en miroir : leurs créatures face aux tiennes, leurs terrains au fond.</li>
-        <li>Gérés automatiquement : 👑 monarque, ⚔ initiative (Undercity), 🗺 donjons (choix des salles), 🏙 bénédiction de la cité (ascend).</li>
+        <li>Gérés automatiquement : 👑 monarque, ⚔ initiative (Souterrain), 🗺 donjons (choix des salles), 🏙 bénédiction de la cité (ascend).</li>
         <li>« Peut payer {X}, sinon… » (Dîme étouffante, Étude rhystique…) : le joueur concerné reçoit la question ; s’il ne peut pas payer, l’effet a lieu directement.</li>
         </ul>
         <h4>Manipulation</h4>

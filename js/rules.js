@@ -9854,12 +9854,169 @@
   function destroyAll(s, cards, actor) {
     withAttachmentDeathBatch(s, () => { for (const c of cards) destroy(s, c.id, actor); });
   }
+  const TOK_COL_FR = { white: 'blanc', blue: 'bleu', black: 'noir', red: 'rouge', green: 'vert', colorless: 'incolore' };
+  const TOK_WORD_FR = {
+    "Angel": "ange",
+    "Ape": "singe",
+    "Archon": "archonte",
+    "Armadillo": "tatou",
+    "Assembly-Worker": "ouvrier assembleur",
+    "Background": "passé",
+    "Bat": "chauve-souris",
+    "Bear": "ours",
+    "Beast": "bête",
+    "Bird": "oiseau",
+    "Blood": "sang",
+    "Boar": "sanglier",
+    "Bobblehead": "figurine",
+    "Camarid": "camaride",
+    "Case": "affaire",
+    "Cat": "chat",
+    "Cave": "caverne",
+    "Centaur": "centaure",
+    "Citizen": "citoyen",
+    "Class": "classe",
+    "Clue": "indice",
+    "Construct": "construction",
+    "Crab": "crabe",
+    "Demon": "démon",
+    "Desert": "désert",
+    "Devil": "diable",
+    "Dinosaur": "dinosaure",
+    "Dog": "chien",
+    "Dragon": "dragon",
+    "Drake": "drakôn",
+    "Dreadnought": "cuirassé",
+    "Dryad": "dryade",
+    "Eldrazi": "eldrazi",
+    "Elemental": "élémental",
+    "Elephant": "éléphant",
+    "Elf": "elfe",
+    "Elk": "élan",
+    "Equipment": "équipement",
+    "Eye": "œil",
+    "Faerie": "fée",
+    "Fish": "poisson",
+    "Food": "nourriture",
+    "Forest": "forêt",
+    "Fox": "renard",
+    "Frog": "grenouille",
+    "Fungus": "fongus",
+    "Gargoyle": "gargouille",
+    "Gate": "porte",
+    "Germ": "germe",
+    "Giant": "géant",
+    "Goat": "chèvre",
+    "Goblin": "gobelin",
+    "God": "dieu",
+    "Gold": "or",
+    "Griffin": "griffon",
+    "Homunculus": "homoncule",
+    "Horror": "horreur",
+    "Horse": "cheval",
+    "Human": "humain",
+    "Hydra": "hydre",
+    "Illusion": "illusion",
+    "Imp": "diablotin",
+    "Insect": "insecte",
+    "Jellyfish": "méduse",
+    "Kithkin": "kithkin",
+    "Knight": "chevalier",
+    "Lander": "atterrisseur",
+    "Leech": "sangsue",
+    "Lesson": "leçon",
+    "Leviathan": "léviathan",
+    "Lizard": "lézard",
+    "Locus": "site",
+    "Map": "carte",
+    "Merfolk": "ondin",
+    "Mole": "taupe",
+    "Mouse": "souris",
+    "Mutant": "mutant",
+    "Nightmare": "cauchemar",
+    "Octopus": "pieuvre",
+    "Ooze": "limon",
+    "Orb": "orbe",
+    "Ouphe": "orphe",
+    "Ox": "bovidé",
+    "Pegasus": "pégase",
+    "Phoenix": "phénix",
+    "Phyrexian": "phyrexien",
+    "Pirate": "pirate",
+    "Plains": "plaine",
+    "Plant": "plante",
+    "Rat": "rat",
+    "Rhino": "rhinocéros",
+    "Sand": "sable",
+    "Saproling": "saprobionte",
+    "Satyr": "satyre",
+    "Scarecrow": "épouvantail",
+    "Scion": "rejeton",
+    "Serpent": "serpent",
+    "Servo": "servo",
+    "Shapeshifter": "changeforme",
+    "Shrine": "reliquaire",
+    "Skeleton": "squelette",
+    "Sliver": "slivoïde",
+    "Snake": "serpent",
+    "Soldier": "soldat",
+    "Spawn": "rejeton",
+    "Specter": "spectre",
+    "Spider": "araignée",
+    "Spirit": "esprit",
+    "Squirrel": "écureuil",
+    "Teferi": "téfeiri",
+    "Thopter": "mécanoptère",
+    "Thrull": "srâne",
+    "Toy": "jouet",
+    "Treasure": "trésor",
+    "Treefolk": "sylvin",
+    "Unicorn": "licorne",
+    "Vampire": "vampire",
+    "Varmint": "vermine",
+    "Vehicle": "véhicule",
+    "Wall": "mur",
+    "Warrior": "guerrier",
+    "Whale": "baleine",
+    "Wizard": "sorcier",
+    "Wolf": "loup",
+    "Wolverine": "glouton",
+    "Wurm": "guivre",
+    "Zombie": "zombie"
+  };
+  const TOK_WORD_FR_L = Object.fromEntries(Object.entries(TOK_WORD_FR).map(([k, v]) => [k.toLowerCase(), v]));
+  function frTokWord(w) {
+    const lw = String(w || '').toLowerCase();
+    if (!lw || TOK_COL_FR[lw] || ['legendary', 'and', 'artifact', 'enchantment'].includes(lw)) return w;
+    return TOK_WORD_FR[w] || TOK_WORD_FR_L[lw] || (lw.endsWith('s') ? (TOK_WORD_FR_L[lw.slice(0, -1)] || '') : '') || w;
+  }
+  function frTokType(desc) {
+    const words = String(desc || '').replace(/\b(white|blue|black|red|green|colorless|legendary|and|artifact|enchantment)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (!words) return 'Jeton';
+    return words.split(' ').map(frTokWord).join(' ').replace(/^./, (m) => m.toUpperCase());
+  }
+  function frTokDesc(desc) {
+    const cols = [], rest = [];
+    for (const w of String(desc || '').trim().split(/\s+/)) {
+      const c = TOK_COL_FR[w.toLowerCase()];
+      if (c) cols.push(c); else rest.push(w);
+    }
+    const t = frTokType(rest.join(' '));
+    return (cols.length ? cols.join(' et ') + ' ' : '') + t;
+  }
+  function tokNameFr(key) {
+    const m = /^tok:gen:\d+\/\d+\s+(.+)$/i.exec(String(key || ''));
+    if (!m) return '';
+    const desc = m[1].replace(/\s+with\s+[\s\S]*$/i, '').trim();
+    return frTokType(desc);
+  }
   function tokenData(n, p, t, desc, extra) {
     const words = desc.replace(/\b(white|blue|black|red|green|colorless|legendary|and|artifact|enchantment)\b/gi, ' ').replace(/\s+/g, ' ').trim();
     const name = words ? words.replace(/\b\w/g, (m) => m.toUpperCase()) : 'Jeton';
+    const nameFr = frTokType(desc);
     const CL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
     const colors = (desc.toLowerCase().match(/\b(white|blue|black|red|green)\b/g) || []).map((x) => CL[x]).join('') || (/colorless/i.test(desc) ? 'c' : '');
-    const data = { key: 'tok:gen:' + (p + '/' + t + ' ' + desc + ' ' + (extra || '')).toLowerCase(), name, nameFr: name, colors, type: (/\bartifact\b/i.test(desc) ? 'Token Artifact Creature — ' : 'Token Creature — ') + name, typeFr: (/\bartifact\b/i.test(desc) ? 'Jeton créature artefact — ' : 'Jeton créature — ') + name, text: extra ? extra.replace(/^with /i, '').replace(/^["“'«]\s*|\s*["”'»]$/g, '').replace(/^./, (m) => m.toUpperCase()) : '', power: String(p), toughness: String(t), img: null };
+    const data = { key: 'tok:gen:' + (p + '/' + t + ' ' + desc + ' ' + (extra || '')).toLowerCase(), name, nameFr, colors, type: (/\bartifact\b/i.test(desc) ? 'Token Artifact Creature — ' : 'Token Creature — ') + name, typeFr: (/\bartifact\b/i.test(desc) ? 'Jeton créature artefact — ' : 'Jeton créature — ') + nameFr, text: extra ? extra.replace(/^with /i, '').replace(/^["“'«]\s*|\s*["”'»]$/g, '').replace(/^./, (m) => m.toUpperCase()) : '', power: String(p), toughness: String(t), img: null };
     // Jeton décrit par son texte (« three 1/1 black Assassin creature tokens with "Whenever …" ») :
     // si un script de jeton Forge correspond exactement (couleur, type, force/endurance, texte), le prendre
     // (nom français, illustration, déclencheurs lus par le moteur Forge au lieu du texte seul).
@@ -9909,6 +10066,7 @@
   }
   function makeTokens(s, pid, data, n, tapped, noEach, rdone) {
     if (!s.db[data.key]) { s.db[data.key] = data; s.dbRev++; }
+    else if (/^tok:gen:/.test(data.key || '')) { const ex = s.db[data.key]; if (ex && ex.nameFr === ex.name && data.nameFr && data.nameFr !== ex.name) { ex.nameFr = data.nameFr; if (data.typeFr) ex.typeFr = data.typeFr; s.dbRev++; } }
     const tokOk = (o, p, key) => (!p.ValidPlayer || fgValid(s, o, p.ValidPlayer, { pid })) && (!p.ValidToken || fgValid(s, o, p.ValidToken, { card: { id: null, key, ctrl: pid, owner: pid, token: true } }));
     // « each token that would be created under an opponent's control this turn is created under your control instead »
     // (Crafty Cutpurse) : le contrôleur change avant tout autre remplacement ; un même remplacement ne s'applique qu'une fois (616.1).
@@ -19023,7 +19181,7 @@
         const n = ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[String(m[1]).toLowerCase()] || parseInt(m[1], 10) || 1;
         const before = new Set(Object.keys(s.cards)); makeTokens(s, ctrl, fgToken(key), n, false);
         lastTok = Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token);
-        L(s, ctrl, `${n} jeton(s) ${m[2]} créé(s).`, [], 'sys');
+        L(s, ctrl, `${n > 1 ? n + ' jetons' : 'un jeton'} ${frTokDesc(m[2])} ${n > 1 ? 'créés' : 'créé'}.`, [], 'sys');
         return true;
       }],
       // « Clash with an opponent » (texte) : même mécanique que l'API Forge ; le résultat sert aux « if you win » suivants
@@ -21216,7 +21374,7 @@
         if (!n) { L(s, ctrl, 'Aucun permanent exilé ainsi : aucun jeton créé.', [], 'sys'); return; }
         const desc = (m[4] + m[5]).trim();
         makeTokens(s, ctrl, tokenData(n, m[2], m[3], desc, null), n);
-        L(s, ctrl, `${n} jeton(s) ${m[2]}/${m[3]} ${desc} créé(s) (un par permanent exilé).`, []);
+        L(s, ctrl, `${n > 1 ? n + ' jetons' : 'un jeton'} ${m[2]}/${m[3]} ${frTokDesc(desc)} ${n > 1 ? 'créés' : 'créé'} (un par permanent exilé).`, []);
       }],
       // Glen Elendra's Answer : « create a 1/1 blue and black Faerie creature token with flying for each spell and ability countered this way »
       [/^(?:you )?create (a|an|one|two|three|four|five|six|x|\d+) (\d+)\/(\d+) ((?:white |blue |black |red |green |colorless |and )*)([a-z][a-z' -]*?) creature tokens?((?: with [a-z][a-z ,]*)?) for each (?:spell and ability|spell or ability|ability and spell|ability or spell|spell|ability) countered this way\.?$/, (m) => {
@@ -21224,14 +21382,14 @@
         if (!n) { L(s, ctrl, 'Aucun sort ni capacité contrecarré ainsi : aucun jeton créé.', [], 'sys'); return; }
         const desc = (m[4] + m[5]).trim();
         makeTokens(s, ctrl, tokenData(n, +m[2], +m[3], desc, m[6] ? m[6].trim() : null), n);
-        L(s, ctrl, `${n} jeton(s) ${m[2]}/${m[3]} ${desc} créé(s) (un par sort/capacité contrecarré).`, []);
+        L(s, ctrl, `${n > 1 ? n + ' jetons' : 'un jeton'} ${m[2]}/${m[3]} ${frTokDesc(desc)} ${n > 1 ? 'créés' : 'créé'} (un par sort/capacité contrecarré).`, []);
       }],
       [/^(?:you )?create (a|an|one|two|three|four|five|x|\d+) (\d+)\/(\d+) ((?:white |blue |black |red |green |colorless )*)([a-z][a-z' -]*?) creature tokens?(?: with (.+?))?$/, (m) => {
         const n = m[1].toLowerCase() === 'x' ? (it.x || 0) : N(m[1], it);
         if (!n) return;
         const desc = (m[4] + m[5]).trim();
         makeTokens(s, ctrl, tokenData(n, m[2], m[3], desc, m[6] ? 'with ' + m[6] : null), n);
-        L(s, ctrl, `${n} jeton(s) ${m[2]}/${m[3]} ${desc} créé(s).`, []);
+        L(s, ctrl, `${n > 1 ? n + ' jetons' : 'un jeton'} ${m[2]}/${m[3]} ${frTokDesc(desc)} ${n > 1 ? 'créés' : 'créé'}.`, []);
       }],
       // « put a +1/+1 counter on CARDNAME and create … » (King Darien XLVIII)
       [/^put (?:a|one) \+1\/\+1 counter on (?:CARDNAME|[A-Z][\w'\u2019 -]*?|it) and create (.+)$/i, (m) => {
@@ -21775,7 +21933,7 @@
         else who = [tPlayer()];
         const qs = who.filter((q) => q && s.players[q]);
         if (!qs.length) return false;
-        for (const q of qs) { makeTokens(s, q, data, n, !!m[3]); L(s, q, `${pn(s, q)} crée ${n} jeton(s) ${data.nameFr || data.name}.`, []); }
+        for (const q of qs) { makeTokens(s, q, data, n, !!m[3]); L(s, q, `${pn(s, q)} crée ${n > 1 ? n + ' jetons' : 'un jeton'} ${data.nameFr || data.name}.`, []); }
       }],
       [/^the next time an? (?:(white|blue|black|red|green|colorless) )?source of your choice would deal damage to you this turn, prevent (half )?that damage(?:, rounded (down|up))?$/, (m) => {
         const col = m[1] ? ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: '' })[m[1]] : null; const me2 = src || { id: null, key: it.key, ctrl };
@@ -29625,7 +29783,7 @@
       const bf2 = bfCards(s).filter((x) => x.ctrl === q);
       if (!bf2.some((x) => /^Storied/m.test((s.db[x.key] || {}).text || ''))) continue;
       const nSt = bf2.filter((x) => isType(s.db, x, 'Artifact') || /\bLegendary\b/.test(info(s.db, x).type) || isType(s.db, x, 'Saga')).length;
-      if (nSt >= 3) { P2.story = true; L(s, q, `📖 ${pn(s, q)} a maintenant une histoire durable (Storied).`, [], 'sys'); }
+      if (nSt >= 3) { P2.story = true; L(s, q, `📖 ${pn(s, q)} a maintenant une histoire durable.`, [], 'sys'); }
     }
     if (s.tapBatch && s.tapBatch.length) { const ids = s.tapBatch; s.tapBatch = []; fire(s, 'F:TapAll', { ids }); } // « one or more … become tapped » (Forge TapAll)
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !((x.leaves && zoneOf(s, x.src) !== 'battlefield') || (x.aura && (!s.cards[x.src] || s.cards[x.src].attachedTo !== c.id)) || (x.lose && (!s.cards[x.src] || zoneOf(s, x.src) !== 'battlefield' || s.cards[x.src].ctrl !== x.by))));
@@ -29918,7 +30076,7 @@
           const c = s.cards[id]; if (!c || !c.suspended) continue;
           pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: act, text: 'Retirer un marqueur temps', cond: 'suspension', op: 'suspTick', needT: false, nT: 0 });
         }
-        if (s.initiative === act) { L(s, act, `${p.name} a l’initiative : il s’aventure dans l’Undercity.`, [], 'sys'); venture(s, act, 'undercity'); }
+        if (s.initiative === act) { L(s, act, `${p.name} a l’initiative : il s’aventure dans « ${DUNGEONS.undercity.name} ».`, [], 'sys'); venture(s, act, 'undercity'); }
         return startPrio(s);
       case 'draw': {
         const noDraw = s.firstNoDraw != null ? s.firstNoDraw : living(s).length === 2;
@@ -32842,6 +33000,7 @@
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     _fgWhy: (db, key) => { const i = info(db, { key }); const sc = fgScript(db[key], i.name); return sc ? { trig: sc.trig.map((p) => ({ ex: p.Execute, why: p.Execute ? fgWhy(sc, p.Execute) : null })), svar: Object.keys(sc.svar || {}) } : 'pas de script'; },
     setCards,
+    tokNameFr, frTokDesc,
     fillTypes,
     missingTypes,
     cardTypes: (s, c) => {
