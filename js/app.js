@@ -4256,6 +4256,16 @@
       const lv = Math.max(1, Math.min(4, ((V.players[c.ctrl] || {}).ring) || 1));
       tag += `<span class="ringb lv${lv}">💍<b>${lv}</b></span>`;
     }
+    // Créature incitée (goad) : liseré + pastille visible sur la carte, sinon l'état passe inaperçu.
+    if (where === 'bf' && !fdCard) {
+      let gds = [];
+      try { gds = (R()._fg && R()._fg.goadsOf) ? R()._fg.goadsOf(shim(), c) : (c.goads || []); } catch (e) { gds = c.goads || []; }
+      if (gds && gds.length) {
+        cls.push('goad');
+        const par = [...new Set(gds.map((g) => g && g.by).filter((q) => q && V.players[q]).map((q) => V.players[q].name))];
+        tag += `<span class="goadb" title="Incitée${par.length ? ' par ' + esc(par.join(', ')) : ''} : doit attaquer à chaque combat si elle le peut${par.length ? ', et attaquer un autre joueur que ' + esc(par.join(', ')) + ' si possible' : ''}.">🎯 Incitée</span>`;
+      }
+    }
     // Capacité « ∞ » déjà utilisée (La Pierre de l'Âme) : pastille ∞ sur la carte, sinon son effet ne se voit pas
     if (where === 'bf' && c.inf) {
       tag += `<span class="infb" title="Capacité ∞ déjà résolue (dernière fois : tour ${c.inf})">∞</span>`;
