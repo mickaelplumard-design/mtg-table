@@ -8343,7 +8343,16 @@
         const addE = (key, n, cmd) => { if (n <= 0) return; const ex = out.find((x) => x.key === key && x.cmd === cmd); if (ex) ex.n += n; else out.push({ key, n, cmd }); };
         const total = {}; dk.cards.forEach((x) => { total[x.key] = (total[x.key] || 0) + x.n; });
         for (const key of Object.keys(total)) { if (modal.sel.has(key)) { addE(key, 1, true); addE(key, total[key] - 1, false); } else addE(key, total[key], false); }
-        const nd = MT.Lib.update(dk.id, { cards: out });
+        // Nom du deck resté au nom par défaut (« Mon deck », import d'une liste de 100 cartes sans
+        // commandant surligné) : on le nomme d'après le nom français du commandant choisi.
+        const patch = { cards: out };
+        const nmDeck = String(dk.name || '').trim();
+        if (!nmDeck || /^(mon\s+)?deck$/i.test(nmDeck)) {
+          const dbk = dk.db || {};
+          const noms = [...modal.sel].map((k) => { const d = dbk[k] || {}; return frCardName(d) || cleanName(String(d.name || '').split(' // ')[0]) || ''; }).filter(Boolean);
+          if (noms.length) patch.name = noms.join(' et ');
+        }
+        const nd = MT.Lib.update(dk.id, patch);
         if (net && net.shareDecks) net.shareDecks([nd]);
         if (LS.get('mt.selDeck', null) === nd.id) pickDeck(nd);
         toast('Commandant enregistré.'); closeModal(); renderDeckList();
