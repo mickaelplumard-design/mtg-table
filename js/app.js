@@ -2901,6 +2901,20 @@
     const fr = String((d && d.nameFr) || '').trim();
     return (fr && fr !== en && !(d && d.noFr)) ? fr : '';
   };
+  // Nom court d'un commandant : ce qui précède la première virgule (« Sam, serviteur loyal » → « Sam »).
+  const nomCourtCmd = (s) => { const t = String(s || '').split(' // ')[0].trim(); const c = t.split(',')[0].trim(); return c || t; };
+  // Nom de deck tiré des commandants : noms courts, partenaires joints par « & » (« Sam & Frodon »).
+  const nomDeckDepuisCmds = (cards, db) => {
+    const dbs = db || {}, seen = new Set(), out = [];
+    for (const e of (cards || [])) {
+      if (!e || !e.cmd || seen.has(e.key)) continue;
+      seen.add(e.key);
+      const d = dbs[e.key] || {};
+      const c = nomCourtCmd(frCardName(d) || cleanName(String(d.name || '').split(' // ')[0]));
+      if (c) out.push(c);
+    }
+    return out.join(' & ');
+  };
   let cmdNameSeq = 0, cmdNameT = 0;
   const majNomDepuisCmd = () => {
     const seq = ++cmdNameSeq;
@@ -2918,7 +2932,7 @@
         if (seq !== cmdNameSeq || deckNameTouched) return;
         const card = (res.cards || []).find((c) => c.cmd) || (res.cards || [])[0];
         const fr = card ? frCardName(res.db && res.db[card.key]) : '';
-        if (fr) $('#deckName').value = fr;
+        if (fr) $('#deckName').value = nomCourtCmd(fr);
       } catch (e) { /* garde le nom saisi */ }
     }, 450);
   };
@@ -2989,8 +3003,8 @@
           const cd = res.db[cmdCard.key] || {};
           const fr = frCardName(cd);
           const raw = $('#deckName').value.trim();
-          if (fr && (!raw || raw === 'Mon deck' || norm(raw) === norm(cd.name) || norm(raw) === norm(String(cd.name || '').split(' // ')[0]))) name = fr;
-          else if (!raw || raw === 'Mon deck') name = cleanName(String(cd.name || '').split(' // ')[0]) || name;
+          const auto = !raw || /^(mon\s+)?deck$/i.test(raw) || (fr && (norm(raw) === norm(cd.name) || norm(raw) === norm(String(cd.name || '').split(' // ')[0])));
+          if (auto) name = nomDeckDepuisCmds(res.cards, res.db) || name;
         }
       }
       // Le compagnon ne fait pas partie des 100 : il est rangé à part avec le deck
@@ -8348,9 +8362,8 @@
         const patch = { cards: out };
         const nmDeck = String(dk.name || '').trim();
         if (!nmDeck || /^(mon\s+)?deck$/i.test(nmDeck)) {
-          const dbk = dk.db || {};
-          const noms = [...modal.sel].map((k) => { const d = dbk[k] || {}; return frCardName(d) || cleanName(String(d.name || '').split(' // ')[0]) || ''; }).filter(Boolean);
-          if (noms.length) patch.name = noms.join(' et ');
+          const nn = nomDeckDepuisCmds(out, dk.db);
+          if (nn) patch.name = nn;
         }
         const nd = MT.Lib.update(dk.id, patch);
         if (net && net.shareDecks) net.shareDecks([nd]);
