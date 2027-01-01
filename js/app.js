@@ -3843,22 +3843,22 @@
   let locPending = 0;      // une mesure manquait : on redessine juste après (jamais plus de 2 fois)
 
   // ---------- Donjons : jeton de salle sur le plateau ----------
-  // Cartes officielles françaises des quatre donjons ; la salle où se trouve le joueur
+  // Cartes françaises haute résolution des quatre donjons ; la salle où se trouve le joueur
   // est encadrée sur la carte, à sa couleur (même encadré sur le plateau et au zoom).
   // boxes : [gauche, haut, largeur, hauteur] en fraction de la carte, dans l'ordre des salles.
   const DGN_VIS = {
     phandelver: { img: 'img/arts/donjon-phandelver-fr.webp',
-      labels: ['Entrée du souterrain', 'Repaire de gobelins', 'Tunnels de la mine', 'Réserve', 'Bassin obscur', 'Caverne fongique', 'Temple de Dumathoïn'],
-      boxes: [[0.084, 0.1448, 0.8293, 0.1419], [0.084, 0.2981, 0.408, 0.179], [0.508, 0.2981, 0.4053, 0.179], [0.084, 0.4876, 0.248, 0.22], [0.348, 0.4876, 0.3027, 0.22], [0.668, 0.4876, 0.2453, 0.22], [0.084, 0.7171, 0.8293, 0.1371]] },
+      labels: ['Portail du donjon', 'Nuée d’insectes', 'Buryura, arachnide géante', 'Volonté de guérir', 'Ténacité', 'Soif de sang', 'Après la trahison'],
+      boxes: [[0.0907, 0.1452, 0.828, 0.1005], [0.0907, 0.2576, 0.4007, 0.1786], [0.508, 0.2576, 0.4107, 0.1786], [0.0907, 0.4481, 0.2407, 0.2548], [0.348, 0.4481, 0.3033, 0.2548], [0.668, 0.4481, 0.2507, 0.2548], [0.0907, 0.7148, 0.828, 0.1395]] },
     madmage: { img: 'img/arts/donjon-madmage-fr.webp',
-      labels: ['Portail béant', 'Niveau du donjon', 'Bazar gobelin', 'Cavernes tortueuses', 'Niveau perdu', 'Grottes de la pierre runique', 'Cimetière de Muiral', 'Mines profondes', 'Repaire du mage dément'],
-      boxes: [[0.084, 0.1448, 0.8293, 0.0657], [0.084, 0.221, 0.8293, 0.0657], [0.084, 0.2971, 0.4027, 0.141], [0.504, 0.2971, 0.4093, 0.141], [0.084, 0.4486, 0.8293, 0.0667], [0.084, 0.5257, 0.4027, 0.1419], [0.504, 0.5257, 0.4093, 0.1419], [0.084, 0.6781, 0.8293, 0.0648], [0.084, 0.7533, 0.8293, 0.101]] },
+      labels: ['Portail maudit', 'Grotte inquiétante', 'Chacals du donjon', 'Armée des Hauts Orques', 'Salle du trône', 'Conseil orque', 'Soldats de l’ombre', 'Kargalgan, chef des Hauts Orques', 'Extraction de l’ombre'],
+      boxes: [[0.0907, 0.1452, 0.828, 0.0619], [0.0907, 0.22, 0.828, 0.0624], [0.0907, 0.2967, 0.4007, 0.1395], [0.508, 0.2967, 0.4107, 0.1395], [0.0907, 0.451, 0.828, 0.0567], [0.0907, 0.5262, 0.4007, 0.1362], [0.508, 0.5262, 0.4107, 0.1362], [0.0907, 0.68, 0.828, 0.0595], [0.0907, 0.7538, 0.828, 0.099]] },
     tomb: { img: 'img/arts/donjon-tomb-fr.webp',
-      labels: ['Entrée piégée', 'Voiles de terreur', 'Oubliette', 'Cellule ensablée', 'Berceau du dieu de la Mort'],
-      boxes: [[0.084, 0.1448, 0.8293, 0.1419], [0.084, 0.2981, 0.4213, 0.179], [0.5173, 0.2981, 0.396, 0.3695], [0.084, 0.4876, 0.4213, 0.18], [0.084, 0.6781, 0.8293, 0.1762]] },
+      labels: ['Île de Jeju', 'Entrée de la fourmilière', 'Périmètre sécurisé', 'Chambre de la reine des fourmis', '« Es-tu le roi des humains ? »'],
+      boxes: [[0.0907, 0.1452, 0.828, 0.1386], [0.0907, 0.2957, 0.4007, 0.1771], [0.508, 0.2957, 0.4107, 0.369], [0.0907, 0.4862, 0.4007, 0.1786], [0.0907, 0.6767, 0.828, 0.1776]] },
     undercity: { img: 'img/arts/donjon-undercity-fr.webp',
-      labels: ['Entrée secrète', 'Forge', 'Puits perdu', 'Piège !', 'Arène', 'Réserve', 'Archives', 'Catacombes', 'Trône des Trois Funestes'],
-      boxes: [[0.0667, 0.1971, 0.8533, 0.1057], [0.0667, 0.3143, 0.4227, 0.0971], [0.5027, 0.3143, 0.4173, 0.0971], [0.0667, 0.4257, 0.3173, 0.1419], [0.4, 0.4257, 0.1973, 0.1419], [0.6093, 0.4257, 0.3107, 0.1419], [0.0667, 0.5771, 0.4227, 0.1419], [0.5027, 0.5771, 0.4173, 0.1419], [0.0667, 0.7295, 0.8533, 0.1467]] },
+      labels: ['Porte du château des démons', 'Cité en flammes', 'Labyrinthe maudit', 'Ruines du désespoir', 'Trône ardent', 'Terres putréfiées', 'Manoir Radiru', 'Cathédrale obscure', '100e étage'],
+      boxes: [[0.0907, 0.1452, 0.828, 0.1005], [0.0907, 0.2576, 0.4007, 0.1452], [0.508, 0.2576, 0.4107, 0.1452], [0.0907, 0.41, 0.2407, 0.1405], [0.348, 0.41, 0.3033, 0.1405], [0.668, 0.41, 0.2507, 0.1405], [0.0907, 0.5624, 0.4007, 0.1405], [0.508, 0.5624, 0.4107, 0.1405], [0.0907, 0.7157, 0.828, 0.1276]] },
   };
   function dgnDefOf(key) {
     try { const D = MT.Rules && MT.Rules.dungeons; return (D && D[key]) || null; } catch (e) { return null; }
