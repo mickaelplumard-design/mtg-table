@@ -132,8 +132,10 @@
   // « Micka (admin) » est le même joueur que « Micka » (même pseudo une fois « (admin) » retiré)
   const ADM = /\s*\(admin\)\s*$/i;
   const norm = (x) => String(x || '').replace(ADM, '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  // « Micka » est toujours administrateur, avec ou sans « (admin) »
-  const estAdminNom = (x) => ADM.test(String(x || '')) || norm(x) === 'micka';
+  // « Micka » est toujours administrateur, avec ou sans « (admin) » — sauf mode admin coupé
+  // dans les options (mt.admin, même préférence locale que js/app.js).
+  const adminModeOn = () => { try { return (localStorage.getItem('mt.admin') || 'true') !== 'false'; } catch (e) { return true; } };
+  const estAdminNom = (x) => adminModeOn() && (ADM.test(String(x || '')) || norm(x) === 'micka');
   const myName = () => { try { return JSON.parse(localStorage.getItem('mt.name')) || ''; } catch (e) { return ''; } };
   // Un deck appartient au pseudo qui l'a publié ; l'appareil ne compte que pour les decks sans pseudo
   // (sinon, en changeant de pseudo sur le même ordinateur, on verrait les decks de l'ancien pseudo).

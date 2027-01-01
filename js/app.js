@@ -527,8 +527,11 @@
   // Couleur retenue pour un pseudo (comparaison insensible à la casse et aux espaces)
   // Forme « publique » d'un pseudo : la mention (admin) ne compte pas pour la couleur
   const pubKey = (n) => norm(pubN(String(n || '')));
-  // « Micka » est toujours administrateur, avec ou sans la mention « (admin) »
-  const estAdminNom = (n) => /\s*\(admin\)\s*$/i.test(String(n || '')) || pubKey(n) === 'micka';
+  // « Micka » est toujours administrateur, avec ou sans la mention « (admin) », SAUF s'il a coupé
+  // le mode admin dans les options (préférence locale mt.admin, vraie par défaut).
+  const adminModeOn = () => LS.get('mt.admin', true) !== false;
+  const estAdminNomBrut = (n) => /\s*\(admin\)\s*$/i.test(String(n || '')) || pubKey(n) === 'micka';
+  const estAdminNom = (n) => adminModeOn() && estAdminNomBrut(n);
   function colorMemo(name) {
     if (!name) return '';
     const m = LS.get('mt.colors', {}) || {};
@@ -1356,7 +1359,7 @@
         needState: paused && (!st || playersTip.some((p) => p.bf === null)) });
       return `<li class="mine"><span class="grow"><b class="room-name" data-rtip="${esc(codeCle)}">${esc(g.code)}</b>
         <span class="muted">${who}</span></span>
-        <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''}${(paused && !cannotPlay) ? ' data-rrep="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? lblReprendre : 'Rejoindre')}</button>
+        <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''}${(paused && !cannotPlay) ? ' data-rrep="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? '<span class="spec-lbl">Spectateur</span><span class="spec-eye" aria-hidden="true">👁</span>' : (paused ? lblReprendre : 'Rejoindre')}</button>
         ${(estHote || estAdmin) ? `<button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button>` : ''}</li>`;
     });
     // 2) Salles ouvertes par d'autres
@@ -7722,6 +7725,15 @@
         items.push({ colors: MENU_COLORS.map((c) => ({ c, on: c.toLowerCase() === curC, fn: () => setMyColor(c) })) });
       }
     }
+    // Mode admin (Micka seulement) et rechargement de la page : entrées directes, pas dans un sous-menu,
+    // juste sous « Ma couleur ». Le mode admin coupé masque les outils d'admin (poubelles des salles et
+    // des parties des autres, édition des decks des autres).
+    if (estAdminNomBrut(LS.get('mt.name', ''))) {
+      const on = adminModeOn();
+      items.push({ check: on, label: '🛡️ Mode admin', hint: on ? 'Droits d’administrateur activés.' : 'Droits d’administrateur désactivés sur cet appareil.',
+        fn: () => { LS.set('mt.admin', !on); try { renderRooms(lastRooms); } catch (e) { /* ignore */ } try { renderDeckList(); } catch (e) { /* ignore */ } } });
+    }
+    items.push({ label: '🔄 Actualiser la page', hint: 'Recharge la page.', fn: () => location.reload() });
     if (inGame) {
       // Petits sons : début de mon tour et priorité reçue pendant le tour adverse
       items.push(fold('sons', '🔔 Sons', 0));
