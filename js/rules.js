@@ -6045,11 +6045,21 @@
     if (p.poolSrc) p.poolSrc = p.poolSrc.filter((e) => !(e && e.id === id));
     if (p.poolOut) delete p.poolOut[id];
   }
-  // Une dépense de n manas de couleur col consomme d'abord les manas tracées de cette couleur (FIFO)
+  // Une dépense de n manas de couleur col consomme en priorité les manas des sources qui en ont
+  // produit 2 ou plus pendant leur engagement (Anneau solaire, Dynamo thann, terrain doublé…) :
+  // les plus productives d'abord, puis les sources à 1 mana. À égalité, ordre d'arrivée en réserve
+  // (FIFO). Ainsi, sur plusieurs terrains engagés à la main, les terrains « doubles » sont utilisés
+  // avant les terrains simples.
   function depenserSources(p, col, n) {
     if (!p.poolSrc || !p.poolSrc.length || !n) return;
-    let k = n;
-    p.poolSrc = p.poolSrc.filter((e) => { if (k > 0 && e && e.c === col) { k--; return false; } return true; });
+    const out = p.poolOut || {};
+    const poids = (e) => { const q = (e && out[e.id]) || 0; return q >= 2 ? q : 0; };
+    const idx = [];
+    p.poolSrc.forEach((e, i) => { if (e && e.c === col) idx.push(i); });
+    if (!idx.length) return;
+    idx.sort((a, b) => (poids(p.poolSrc[b]) - poids(p.poolSrc[a])) || (a - b));
+    const pris = new Set(idx.slice(0, n));
+    p.poolSrc = p.poolSrc.filter((e, i) => !pris.has(i));
   }
   function manaResOk(s, f, opt) {
     if (!f) return true;

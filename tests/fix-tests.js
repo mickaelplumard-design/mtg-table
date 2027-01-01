@@ -60190,5 +60190,70 @@ t('« Dégager tout » épargne les sources de mana dont le mana a été dépens
   return (s.players.A.pool.G || 0) === 0 ? true : 'réserve = ' + JSON.stringify(s.players.A.pool);
 });
 
+t('Priorité aux sources doubles : Anneau solaire {C}{C} + Terres incultes {C}, un sort {1} consomme l’Anneau', () => {
+  const s = H.game(db);
+  const sr = H.add(s, 'A', k('Sol Ring'), 'battlefield'), wa = H.add(s, 'A', k('Wastes'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: wa }); H.act(s, 'A', { type: 'tapMana', id: sr });
+  if ((s.players.A.pool.C || 0) !== 3) return 'réserve = ' + JSON.stringify(s.players.A.pool);
+  const sr2 = H.add(s, 'A', k('Sol Ring'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sr2 });
+  if (H.zone(s, sr2) === 'hand') return 'le sort {1} n’a pas été lancé';
+  if ((s.players.A.pool.C || 0) !== 2) return 'réserve après paiement = ' + (s.players.A.pool.C || 0);
+  MT.State.apply(s, 'A', { type: 'untapMana', id: sr });
+  if (!s.cards[sr].tapped) return 'l’Anneau solaire (double) a été dégagé : son mana aurait dû payer';
+  if (s.players.A.pool.C !== 2) return 'réserve modifiée par le refus = ' + s.players.A.pool.C;
+  MT.State.apply(s, 'A', { type: 'untapMana', id: wa });
+  if (s.cards[wa].tapped) return 'les Terres incultes (1 mana) ne se sont pas dégagées';
+  return s.players.A.pool.C === 1 ? true : 'réserve = ' + s.players.A.pool.C;
+});
+
+t('Priorité aux sources doubles : Dynamo thann {C}{C}{C} passe avant Anneau solaire {C}{C} et Terres incultes', () => {
+  const s = H.game(db);
+  const dy = H.add(s, 'A', k('Thran Dynamo'), 'battlefield'), sr = H.add(s, 'A', k('Sol Ring'), 'battlefield'), wa = H.add(s, 'A', k('Wastes'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: wa }); H.act(s, 'A', { type: 'tapMana', id: sr }); H.act(s, 'A', { type: 'tapMana', id: dy });
+  if ((s.players.A.pool.C || 0) !== 6) return 'réserve = ' + (s.players.A.pool.C || 0);
+  const sr2 = H.add(s, 'A', k('Sol Ring'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sr2 });
+  if (H.zone(s, sr2) === 'hand') return 'le sort {1} n’a pas été lancé';
+  MT.State.apply(s, 'A', { type: 'untapMana', id: dy });
+  if (!s.cards[dy].tapped) return 'le Dynamo thann (3 manas) a été dégagé : il aurait dû payer en premier';
+  MT.State.apply(s, 'A', { type: 'untapMana', id: sr });
+  if (s.cards[sr].tapped) return 'l’Anneau solaire ne s’est pas dégagé';
+  MT.State.apply(s, 'A', { type: 'untapMana', id: wa });
+  if (s.cards[wa].tapped) return 'les Terres incultes ne se sont pas dégagées';
+  return (s.players.A.pool.C || 0) === 2 ? true : 'réserve = ' + s.players.A.pool.C;
+});
+
+t('Priorité aux doubles : ne dépense pas une couleur que la source n’a pas produite (Forêt {G} vs Anneau {C}{C})', () => {
+  const s = H.game(db);
+  const sr = H.add(s, 'A', k('Sol Ring'), 'battlefield'), fo = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: sr }); H.act(s, 'A', { type: 'tapMana', id: fo });
+  const el = H.add(s, 'A', k('Llanowar Elves'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: el });
+  if (H.zone(s, el) === 'hand') return 'les Elfes {G} n’ont pas été lancés';
+  MT.State.apply(s, 'A', { type: 'untapMana', id: fo });
+  if (!s.cards[fo].tapped) return 'la Forêt (seule source de {G}) a été dégagée';
+  MT.State.apply(s, 'A', { type: 'untapMana', id: sr });
+  if (s.cards[sr].tapped) return 'l’Anneau solaire n’a pas été dégagé';
+  return ((s.players.A.pool.C || 0) === 0 && (s.players.A.pool.G || 0) === 0) ? true : 'réserve = ' + JSON.stringify(s.players.A.pool);
+});
+
+t('Priorité aux doubles : coût 3 entièrement payé par le Dynamo thann, l’Anneau et les Terres restent libres', () => {
+  const s = H.game(db);
+  const dy = H.add(s, 'A', k('Thran Dynamo'), 'battlefield'), sr = H.add(s, 'A', k('Sol Ring'), 'battlefield'), wa = H.add(s, 'A', k('Wastes'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: wa }); H.act(s, 'A', { type: 'tapMana', id: sr }); H.act(s, 'A', { type: 'tapMana', id: dy });
+  const mn = H.add(s, 'A', k('Basalt Monolith'), 'hand'); // {3}
+  H.act(s, 'A', { type: 'cast', id: mn });
+  if (H.zone(s, mn) === 'hand') return 'Basalt Monolith {3} non lancé';
+  if ((s.players.A.pool.C || 0) !== 3) return 'réserve après paiement = ' + s.players.A.pool.C;
+  MT.State.apply(s, 'A', { type: 'untapMana', id: sr });
+  if (s.cards[sr].tapped) return 'l’Anneau solaire (2) aurait dû rester intact';
+  MT.State.apply(s, 'A', { type: 'untapMana', id: wa });
+  if (s.cards[wa].tapped) return 'les Terres incultes (1) auraient dû rester intactes';
+  MT.State.apply(s, 'A', { type: 'untapMana', id: dy });
+  if (!s.cards[dy].tapped) return 'le Dynamo (3 manas, tout dépensé) a été dégagé';
+  return (s.players.A.pool.C || 0) === 0 ? true : 'réserve = ' + s.players.A.pool.C;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
