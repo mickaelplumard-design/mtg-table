@@ -29630,9 +29630,10 @@
   function dgnTrouverTerrain(s, pid) {
     const P = s.players[pid]; const lib = (P.zones.library || []).filter((id) => s.cards[id] && isType(s.db, s.cards[id], 'Land') && /\bBasic\b/i.test(String(info(s.db, s.cards[id]).type || '')));
     if (!lib.length) { L(s, pid, `🗺 Porte du château des démons : aucun terrain de base dans la bibliothèque.`, [], 'sys'); return; }
-    const names = [...new Set(lib.map((id) => St().cardName(s, s.cards[id])))];
-    if (names.length === 1) { dgnPrendTerrain(s, pid, lib[0]); return; }
-    addPick(s, pid, `🗺 Porte du château des démons : quel terrain de base chercher ?`, names, { op: 'dgnBasic' }, null, 0, names);
+    // Même fenêtre de recherche que les autres effets (« cherchez dans votre bibliothèque une carte
+    // de terrain de base, révélez-la, mettez-la dans votre main, puis mélangez ») : les cartes
+    // s'affichent avec leur illustration et leur nom français.
+    startSearch(s, pid, 'search your library for a basic land card, reveal it, put it into your hand', { key: null, x: 0 });
   }
   function dgnPrendTerrain(s, pid, id) {
     const c = s.cards[id]; if (!c) return;

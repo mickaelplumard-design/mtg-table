@@ -60392,11 +60392,11 @@ t('Donjons : Entrée de la fourmilière, Chambre de la reine des fourmis et Pér
 });
 
 t('Donjons : Porte du château des démons cherche un terrain de base ; 100e étage pose une créature avec 3 marqueurs +1/+1 et la défense talismanique', () => {
-  let s = H.game(db); H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Island'), 'library');
+  let s = H.game(db); H.add(s, 'A', k('Forest'), 'library'); const island = H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library');
   MT.Rules._fg.enterRoom(s, 'A', 'undercity', 0);
-  let ch = (s.choices || []).find((c) => c.op && c.op.op === 'dgnBasic');
-  if (!ch) return 'Porte du château des démons : choix du terrain de base attendu';
-  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'Island' });
+  if (!s.players.A.search || s.players.A.search.filter !== 'basic land') return 'Porte du château des démons : fenêtre de recherche d’un terrain de base attendue';
+  if ((s.choices || []).some((c) => c.op && c.op.op === 'dgnBasic')) return 'Porte du château des démons : ancien choix texte encore proposé';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: island });
   if (s.players.A.zones.hand.length !== 1 || s.cards[s.players.A.zones.hand[0]].key !== k('Island')) return 'Porte du château des démons : terrain non ajouté à la main';
   s = H.game(db);
   H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library'); H.add(s, 'A', k('Forest'), 'library');
