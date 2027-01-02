@@ -14358,7 +14358,7 @@
           const auto = cands.length === 1 || (p.UntapExactly === 'True' && cands.length <= n);
           if (auto) {
             const pick = cands.slice(0, n);
-            me.chosenCards = pick;
+            me.chosenCards = pick.map((c) => c.id);
             for (const c of pick) { tapSet(s, c, false); L(s, ctrl, `§0 est dégagé(e).`, [c.key]); }
             if (pick.length) L(s, ctrl, `${pn(s, ctrl)} choisit ${pick.map((_, j) => '§' + j).join(', ')}.`, pick.map((c) => c.key));
             if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti, last: ctx.last });

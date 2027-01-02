@@ -60527,6 +60527,9 @@ t('Aventurière du Plumet blanc : ne propose que la créature engagée et dégag
   if ((s2.choices || []).length) return 'choix inutile avec une seule créature engagée';
   if (s2.cards[wp2].tapped) return 'la seule créature engagée n’a pas été dégagée';
   if (!s2.cards[bears2] || s2.cards[bears2].tapped) return 'une créature dégagée a été engagée';
+  const cc = s2.cards[wp2].chosenCards;
+  if (!Array.isArray(cc) || cc.some((x) => typeof x !== 'string')) return 'chosenCards doit contenir des identifiants : ' + JSON.stringify(cc && cc.map((x) => typeof x));
+  try { JSON.stringify(s2); } catch (e) { return 'état non sérialisable : ' + e.message; }
   return true;
 });
 
