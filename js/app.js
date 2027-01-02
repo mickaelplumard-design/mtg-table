@@ -4528,7 +4528,7 @@
         ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
         ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans le Souterrain à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
         ${p.blessing ? '<span class="chip badge-gold" title="Bénédiction de la cité (ascend), pour toute la partie">🏙 Bénédiction de la cité</span>' : ''}
-        ${p.dungeonsDone ? `<span class="chip" title="Donjons terminés">🗺✓ ${p.dungeonsDone}</span>` : ''}${pipsHTML(p.pool) ? `<span class="pool" title="Réserve de mana (se vide à chaque étape)">${pipsHTML(p.pool)}</span>` : ''}</span>`;
+        ${p.dungeonsDone ? `<span class="chip" data-dungeons="${p.dungeonsDone}" title="Donjons terminés : ${p.dungeonsDone} — clic pour l’explication">🗺 ${p.dungeonsDone} donjon${p.dungeonsDone > 1 ? 's' : ''} terminé${p.dungeonsDone > 1 ? 's' : ''}</span>` : ''}${pipsHTML(p.pool) ? `<span class="pool" title="Réserve de mana (se vide à chaque étape)">${pipsHTML(p.pool)}</span>` : ''}</span>`;
   }
   function renderHud(seat, others) {
     const hud = $('#hud'); if (!hud) return;
@@ -7697,8 +7697,13 @@
     if (e.target.closest('[data-top="home"]')) {
       e.preventDefault(); leave(); return;
     }
-    const b = e.target.closest('button, [data-open], [data-pc], .ctr, .pile');
+    const b = e.target.closest('button, [data-open], [data-pc], [data-dungeons], .ctr, .pile');
     if (!b) return;
+    if (b.dataset.dungeons) {
+      const n = +b.dataset.dungeons;
+      toast(`${n} donjon${n > 1 ? 's' : ''} terminé${n > 1 ? 's' : ''} : un donjon déjà terminé ne peut pas être refait (règle des donjons).`);
+      return;
+    }
     if (b.dataset.life) { actM({ type: 'life', pid: b.dataset.pid, d: +b.dataset.life * (e.shiftKey ? 5 : 1) }); return; }
     if (b.dataset.poison) { actM({ type: 'poison', pid: b.dataset.pid, d: +b.dataset.poison }); return; }
     if (b.dataset.pc) { const k = b.dataset.pc; actM(k === 'poison' ? { type: 'poison', pid: b.dataset.pid, d: 1 } : { type: 'pctr', pid: b.dataset.pid, k, d: 1 }); return; }

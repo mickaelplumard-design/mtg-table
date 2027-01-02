@@ -60411,6 +60411,20 @@ t('Donjons : Porte du château des démons cherche un terrain de base ; 100e ét
   return s.players.A.zones.library.length === 2 ? true : '100e étage : bibliothèque=' + s.players.A.zones.library.length + ' (2 attendues)';
 });
 
+t('100e étage : le choix des créatures envoie les illustrations au client (pas seulement les noms)', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('The Master of Lake-town'), 'library');
+  H.add(s, 'A', k('Agitator Ant'), 'library');
+  H.add(s, 'A', k('Forest'), 'library');
+  MT.Rules._fg.enterRoom(s, 'A', 'undercity', 8);
+  const ch = (s.choices || []).find((c) => c.op && c.op.op === 'dgnTrone');
+  if (!ch) return 'choix 100e étage absent (2 créatures attendues)';
+  if (!ch.labels || ch.labels.length !== ch.options.length) return 'noms français absents';
+  if (!Array.isArray(ch.imgs) || ch.imgs.length !== ch.options.length) return 'illustrations absentes du choix : ' + JSON.stringify(ch.imgs);
+  if (ch.imgs.some((x) => !/^https?:\/\//.test(String(x || '')))) return 'illustration manquante : ' + JSON.stringify(ch.imgs);
+  return true;
+});
+
 t('Aventurière du Plumet blanc : rien sur la pile à l’entretien adverse sans créature engagée à dégager ; déclenche et dégage dès qu’il y en a une', () => {
   let s = H.game(db); const wp = H.add(s, 'B', k('White Plume Adventurer'), 'battlefield');
   s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };

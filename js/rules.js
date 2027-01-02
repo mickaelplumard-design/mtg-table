@@ -25584,6 +25584,13 @@
   }
   // Choix dans une liste (type de créature, couleur…) ; options = suggestions, on peut aussi taper autre chose.
   function addPick(s, pid, q, options, op, key, nMine, labels, imgs) {
+    // Choix de cartes dont le client ne possède pas forcément les objets (bibliothèque cachée,
+    // main adverse…) : on joint toujours les illustrations au choix, comme pour les autres
+    // sélections de cartes. Sans cela la fenêtre ne montrait que les noms (100e étage, etc.).
+    if (!imgs && Array.isArray(options)) {
+      const autoImgs = options.map((o) => { const cc = s.cards && s.cards[o]; const dd = cc ? ((s.db || {})[cc.key] || {}) : null; return dd ? (dd.img || dd.imgb || '') : ''; });
+      if (autoImgs.some((x) => !!x)) imgs = autoImgs;
+    }
     s.choices = s.choices || [];
     s.nextCid = (s.nextCid || 0) + 1;
     s.choices.push({ cid: 'h' + s.nextCid, pid, kind: 'pick', q, options, labels: labels || null, strict: !!labels, nMine: nMine == null ? options.length : nMine, op, key, n: 1, imgs: imgs && imgs.length ? imgs : null });
