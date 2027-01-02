@@ -7212,12 +7212,13 @@
   const countTargets = (text) => {
     // « change a target of target spell » : le premier « target » n'est pas une cible (Spellskite, Untimely Malfunction)
     const t = String(text).replace(/\b(?:a|an|the )?target of\s+/gi, '').replace(/\bwith an? single target\b/gi, '')
-      .replace(/\b(?:that |the )?(?:spell|ability) could target\b/gi, ''); // « copy … for each creature that spell could target » (Zada) : ce n'est pas un choix de cible
+      .replace(/\b(?:that |the )?(?:spell|ability) could target\b/gi, '') // « copy … for each creature that spell could target » (Zada) : ce n'est pas un choix de cible
+      .replace(/\b(?:doesn't|does not|don't|do not|can't|cannot|won't|will not|didn't|did not)\s+target\b[^.;]*/gi, ''); // « if that spell doesn't target a creature you control » (Mavinda) : ce n'est pas une cible à choisir
     if (/\btarget\b[^.;]*\band\s+target\b[^.;]*\bgraveyards?\b/i.test(t)) return (t.match(/\btarget\b/gi) || []).length;
-    const tt = t.replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '')
-      // « copy that spell for each other … the spell or ability could target » (Radiant Performer, Zada,
-      // Agrus Kos) : le verbe « could target » de la phrase de distribution n'est pas une cible demandée
-      .replace(/\b(?:spell|ability|spell or ability)\b[^.;]*\bcould target\b/gi, '');
+    // « target … card … in a graveyard » (Nécrogénèse : « Exile target creature card from a graveyard ») :
+    // c'est une vraie cible à choisir dans la fenêtre de ciblage. Elle ne doit pas être retirée du décompte :
+    // les cartes Forge qui décrivent la même cible gardent leur repli ValidTgts (même nombre, sans double compte).
+    const tt = t.replace(/\b(?:spell|ability|spell or ability)\b[^.;]*\bcould target\b/gi, '');
     // « destroy up to three target … » : trois cibles possibles, pas une (Terastodon et toute la famille « up to »)
     const WN = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, 'one hundred': 100 };
     let n = 0, mm;
@@ -22091,7 +22092,7 @@
         const d = NAMED_TOKENS[m[2].toLowerCase()]; makeTokens(s, it.ctxPid || ctrl, Object.assign({ key: 'tok:named:' + m[2].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it));
       }],
       // « Scry 2 » mais aussi « … and you scry X » (Alibou, The Scarab God) : la clause arrive avec son sujet
-      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; const sv = /surveil/i.test(m[0]); const n0 = N(m[1], it) + (sv ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0); const nScry = sv ? n0 : fgApplyN(n0, fgRepls(s, 'scry').filter(([o, q]) => fgValid(s, o, q.ValidPlayer || 'You', { pid: ctrl }))); if (!sv && nScry > n0) L(s, ctrl, `${pn(s, ctrl)} scry ${nScry} au lieu de ${n0} (remplacement).`, [], 'sys'); p.peek = p.zones.library.slice(0, nScry); p.survIds = sv ? p.peek.slice() : null; if (s.turn) { if (sv) p.surveilledT = s.turn.n; else p.scriedT = s.turn.n; } fire(s, sv ? 'F:Surveil' : 'F:Scry', { pid: ctrl, scryN: p.peek.length }); }],
+      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; const sv = /surveil/i.test(m[0]); const n0 = N(m[1], it) + (sv ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0); const nScry = sv ? n0 : fgApplyN(n0, fgRepls(s, 'scry').filter(([o, q]) => fgValid(s, o, q.ValidPlayer || 'You', { pid: ctrl }))); if (!sv && nScry > n0) L(s, ctrl, `${pn(s, ctrl)} scry ${nScry} au lieu de ${n0} (remplacement).`, [], 'sys'); p.peek = p.zones.library.slice(0, nScry); p.survIds = sv ? p.peek.slice() : null; if (s.turn) { if (sv) p.surveilledT = s.turn.n; else p.scriedT = s.turn.n; } if (sv) L(s, ctrl, `${pn(s, ctrl)} surveille ${p.peek.length} carte${p.peek.length > 1 ? 's' : ''}.`, [], 'sys'); fire(s, sv ? 'F:Surveil' : 'F:Scry', { pid: ctrl, scryN: p.peek.length }); }],
       [/^look at the top NW cards of your library(.*)$/, (m) => {
         const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it)); lastLook = it.look = { pid: ctrl, top: p.peek.slice() };
         if (/^,? then put them back in any order$/.test(m[2])) { if (lastLook.top.length > 1) { startDig(s, ctrl, lastLook.top, { what: 'card', n: lastLook.top.length, dest: 'top' }, it); s.players[ctrl].search.hold = true; } }
@@ -31301,6 +31302,28 @@
         plan = planPay(s, pid, fgConv(s, pid, c, 'Activated') ? blueCost.replace(/\{U\}/gi, '{1}') : convCost(blueCost, fgConvCols(s, pid, c, 'Activated')), opts.x || 0, -red, ab.tap ? c.id : null);
       }
       if (!plan.ok) return { ok: false, why: `Pas assez de mana pour activer §0 (coût ${manaPart}).` };
+    }
+    // Surlignage seulement (opts.lint) : une capacité qui demande une ou plusieurs cibles obligatoires
+    // ne doit pas être marquée jouable s'il n'existe aucune cible légale (Nécrogénèse sans créature
+    // dans les cimetières). On simule l'objet de pile le temps de demander ses cibles à tgtCands.
+    if (opts && opts.lint && !ab.mana) {
+      let nTl = countTargets(ab.effect);
+      let optTl = /^\s*[^.]*\bup to (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) targets?\b/i.test(String(ab.effect || ''))
+        || /\bany number of target\b/i.test(String(ab.effect || ''));
+      if (ab.fgx) { try {
+        const dL = ab.gainKey && s.db[ab.gainKey] ? s.db[ab.gainKey] : s.db[c.copyOf || c.key];
+        const ndL = fgNode(fgScript(dL, dL.name || info(s.db, c).name), ab.fgx);
+        if (ndL && ndL.ValidTgts) { nTl = Math.max(nTl, Math.max(1, +(ndL.TargetMin || 1))); if (String(ndL.TargetMin || '') === '0') optTl = true; }
+      } catch (e) {} }
+      if (nTl > 0 && !optTl) {
+        const sidL = '__lint_' + c.id + '_' + pid + '_' + String(opts.lint);
+        const itL = { sid: sidL, kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: true, nT: nTl, x: (opts.x || 0), fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined };
+        s.stack = s.stack || []; s.stack.push(itL);
+        let hasT = true;
+        try { hasT = tgtCands(s, pid, sidL, 0).length > 0; } catch (e) { hasT = true; }
+        finally { const ixL = s.stack.lastIndexOf(itL); if (ixL >= 0) s.stack.splice(ixL, 1); }
+        if (!hasT) return { ok: false, why: '§0 n’a aucune cible légale.' };
+      }
     }
     return { ok: true, plan, loyD, ab, freeEquip };
   }

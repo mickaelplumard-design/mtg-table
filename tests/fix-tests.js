@@ -60573,5 +60573,44 @@ t('Korvold, roi maudit par les fæs : le sacrifice ouvre une fenêtre de choix d
   return true;
 });
 
+t('Nécrogénèse : surbrillance seulement si une créature est dans un cimetière, et ciblage réel', () => {
+  const nk = 'test-necrogenesis';
+  db[nk] = { key: nk, name: 'Necrogenesis', nameFr: 'Nécrogénèse', type: 'Enchantment', typeFr: 'Enchantement', text: '{2}: Exile target creature card from a graveyard. Create a 1/1 green Saproling creature token.', cost: '{1}{B}{G}', cmc: 3, color: 'BG' };
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const nec = H.add(s, 'A', nk, 'battlefield');
+  const sw = H.lands(s, 'A', k('Swamp'), 3);
+  sw.forEach((id) => H.act(s, 'A', { type: 'tapMana', id }));
+  const r0 = MT.Rules.activateCheck(s, 'A', nec, 0, { lint: true });
+  if (r0.ok) return 'la carte ne doit pas être surlignée sans créature dans les cimetières';
+  if (/mana/i.test(String(r0.why || ''))) return 'le refus ne doit pas venir du mana (' + r0.why + ')';
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const r1 = MT.Rules.activateCheck(s, 'A', nec, 0, { lint: true });
+  if (!r1.ok) return 'avec une créature au cimetière la capacité doit être surlignée (' + r1.why + ')';
+  H.act(s, 'A', { type: 'activate', id: nec, idx: 0 });
+  const st = s.stack[s.stack.length - 1];
+  if (!st || !st.needT || st.nT !== 1) return 'capacité sur la pile sans cible obligatoire (' + JSON.stringify({ needT: st && st.needT, nT: st && st.nT }) + ')';
+  if (!MT.Rules.tgtCands(s, 'A', st.sid, 0).some((t) => t.id === bear)) return 'la créature du cimetière doit être proposée dans la fenêtre de ciblage';
+  return true;
+});
+
+t('Archives méticuleuses : surveil 1 ouvre la surveillance, avec mise au cimetière et fin automatique', () => {
+  const kk = k('Meticulous Archive'); if (!kk) return 'carte absente du banc';
+  const s = H.game(db);
+  const ma = H.add(s, 'A', kk, 'battlefield');
+  const top = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.zones.library = [top];
+  const tr = (MT.Rules.info(s.db, s.cards[ma]).trig || []).find((x) => /surveil/i.test(String(x.eff || '')));
+  if (!tr) return 'déclencheur surveil absent';
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: kk, srcId: ma, targets: [] }, tr.eff, s.cards[ma]);
+  const p = s.players.A;
+  if (!Array.isArray(p.survIds) || !p.peek.includes(top)) return 'la surveillance doit poser les cartes regardées (survIds/peek)';
+  if (!JSON.stringify(s.log || []).match(/surveille/i)) return 'le journal doit annoncer la surveillance';
+  MT.State.apply(s, 'A', { type: 'move', id: top, to: { zone: 'graveyard' } });
+  if (H.zone(s, top) !== 'graveyard') return 'la carte choisie doit aller au cimetière (' + H.zone(s, top) + ')';
+  if (p.peek.length) return 'le regard doit se vider';
+  if (p.survIds !== null) return 'la surveillance doit se terminer quand la dernière carte est partie (survIds=' + JSON.stringify(p.survIds) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

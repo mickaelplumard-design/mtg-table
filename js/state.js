@@ -303,6 +303,11 @@
     // Regarder (regard / scry) : réordonner une carte DANS la bibliothèque ne la retire pas des cartes
     // regardées ; seule une mise sous la bibliothèque la sort du regard. Sinon ↑/↓ faisaient disparaître la carte.
     if (!(from.zone === 'library' && to.zone === 'library' && from.pid === dest && to.pos !== 'bottom')) p.peek = p.peek.filter((x) => x !== id);
+    // Surveillance : quand la dernière carte regardée quitte le dessus de la bibliothèque (souvent
+    // envoyée au cimetière), le surveil se termine tout seul — comme « Terminer » dans la fenêtre.
+    if (from.zone === 'library' && p.peek.length === 0 && p.survIds && !p.searching && s.phase === 'game') {
+      if (MT.Rules && MT.Rules.onSurveilEnd) MT.Rules.onSurveilEnd(s, from.pid); else p.survIds = null;
+    }
     if (c.token && to.zone !== 'battlefield') {
       if (!quiet) log(s, actor, `${pn(s, actor)} retire le jeton §0.`, [c.key]);
       fireMove();
