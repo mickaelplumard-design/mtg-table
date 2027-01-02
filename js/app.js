@@ -4505,6 +4505,9 @@
   }, true);
   let pmodeSent = null;
   let multiSel = null; // cases cochées du choix multiple en cours (prolifération…)
+  let cardPickSel = null; // sélection du choix de cartes en fenêtre (sacrifice…) : { cid, set }
+  const sacChoiceModal = (ch) => !!ch && ch.kind === 'sacrifice' && !/[|]disc$/.test(ch.filter || '');
+  const sacChoiceText = (ch) => { const n = ch.n || 1, fl = String(ch.filter || 'permanent').replace(/_/g, ' '); return `Sacrifie ${n} ${/^permanent$/.test(fl) ? 'permanent(s)' : fl}${ch.why ? ` (${ch.why})` : ''} : choisis dans la fenêtre.`; };
   const cmdersOf = (pids) => Object.values(V.cards).filter((c) => c && c.isCmd && c.key && pids.includes(c.owner) && !c.token);
   // ---------- Bandeau des joueurs (bulle pleine largeur au-dessus des plateaux) ----------
   function headHTML(pid) {
@@ -4713,6 +4716,10 @@
     autoUI();
     // La fenêtre des cibles s'ouvre d'elle-même dès qu'un choix de cible est en attente
     if (targeting && !targeting.reduced && (!modal || modal.type !== 'targets') && targeting.list.length < targeting.n) openModal({ type: 'targets' });
+    // Choix de cartes en fenêtre (sacrifice imposé…) : s'ouvre d'elle-même, se referme quand le choix est répondu
+    { const mc0 = myChoice();
+      if (mc0 && (mc0.pickModal || sacChoiceModal(mc0))) { if (!modal || modal.type !== 'cardsChoice' || modal.cid !== mc0.cid) openModal({ type: 'cardsChoice', cid: mc0.cid }); }
+      else if (modal && modal.type === 'cardsChoice') { modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = ''; } }
     // Le bandeau de l'adversaire vit dans la même bande que le mien, à sa droite
     { const mb = document.querySelector('.board.me'); const ob = document.querySelector('.board.opp > .bhead');
       if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
@@ -6122,6 +6129,12 @@
         <datalist id="pickList">${(ch.options || []).map((o) => `<option value="${esc(o)}">`).join('')}</datalist><button class="primary" data-pick="1">Valider</button></div>
         ${ch.nMine ? `<div class="muted" style="font-size:13px">Types de créature de ton deck :</div>` : ''}
         <div class="row pick-opts">${(ch.options || []).slice(0, Math.max(ch.nMine || 0, ch.nMine ? 0 : 8)).map((o) => `<button class="small" data-pickv="${esc(o)}">${esc(TYPE_FR[o] ? TYPE_FR[o] + ' (' + o + ')' : o)}</button>`).join('')}</div>`;
+    } else if (myChoice() && sacChoiceModal(myChoice())) {
+      seam = true; bAct = 'cards';
+      h = `💀 ${manaTxt(sacChoiceText(myChoice()))} <span class="bn-go">Ouvrir ›</span>`;
+    } else if (myChoice() && myChoice().kind === 'multi' && myChoice().pickModal) {
+      seam = true; bAct = 'cards';
+      h = `💀 ${manaTxt(myChoice().q)} <span class="bn-go">Ouvrir ›</span>`;
     } else if (myChoice() && myChoice().kind === 'multi') {
       big = true; const ch = myChoice();
       if (!multiSel || multiSel.cid !== ch.cid) multiSel = { cid: ch.cid, set: new Set(ch.items.filter((x) => x.sel).map((x) => x.v)) };
@@ -7607,6 +7620,7 @@
     if (bnClick) {
       const what = bnClick.dataset.bannerAct;
       if (what === 'dgn') { e.preventDefault(); openDgnPickZoom(); return; }
+      if (what === 'cards') { e.preventDefault(); const mc = myChoice(); if (mc) openModal({ type: 'cardsChoice', cid: mc.cid }); return; }
       if (what === 'pick') {
         e.preventDefault();
         const els = document.querySelectorAll('.card.targetable');
@@ -8587,7 +8601,7 @@
     // Le champ de recherche gardait le focus après la fermeture : iOS restait zoomé sur lui.
     fermerModalSansAction();
   }
-  $('#modalWrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'modalWrap') closeModal(); });
+  $('#modalWrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'modalWrap') { if (modal && modal.type === 'cardsChoice') return; closeModal(); } });
   $('#modal').addEventListener('click', (e) => {
     const cc = e.target.closest('[data-cmdcast]');
     if (cc) { const id = cc.dataset.cmdcast; closeModal(); if (V && V.cards[id]) { clearTimeout(cmdT); cmdT = null; tryCast(id); } return; }
@@ -8863,6 +8877,89 @@
 
   function renderModal(first) {
     const box = $('#modal');
+    if (modal.type === 'cardsChoice') {
+      const ch = (V.choices || []).find((x) => x.cid === modal.cid && x.pid === PID);
+      if (!ch || !(ch.kind === 'multi' || sacChoiceModal(ch))) { fermerModalSansAction(); return; }
+      const sacMode = sacChoiceModal(ch);
+      let rawIds = [];
+      if (sacMode) {
+        if (Array.isArray(ch.pickIds) && ch.pickIds.length) rawIds = ch.pickIds.slice();
+        else rawIds = ((V.players[ch.pid] || {}).zones.battlefield || []).slice();
+        rawIds = rawIds.filter((id) => {
+          const cc = V.cards && V.cards[id]; if (!cc || cc.ctrl !== ch.pid || !cc.key) return false;
+          if ((ch.exclId && ch.exclId === id) || (ch.then && ch.then.self === id)) return false;
+          const fl = String(ch.filter || 'permanent').toLowerCase();
+          if (!Array.isArray(ch.pickIds) && /^permanent$/.test(fl)) {
+            const m = /^effet de (.+)$/.exec(ch.why || '');
+            if (m) { const self = ((V.players[ch.pid] || {}).zones.battlefield || []).find((z) => V.cards[z] && cname(V.cards[z].key) === m[1]);
+              if (self === id) { const d = DB[cc.key] || {}; if (/\bsacrifice another\b/i.test([d.text, d.x, d.xf].filter(Boolean).join(' '))) return false; } }
+          }
+          if (Array.isArray(ch.pickIds)) return true;
+          const has = (t) => (MT.Rules.isType ? MT.Rules.isType(V, cc, t) : new RegExp('\\b' + t + '\\b', 'i').test(String((DB[cc.key] || {}).type || '')));
+          return fl.split(/\s+or\s+/).some((w) => { w = w.trim(); if (w === 'permanent') return true; if (w === 'nonland permanent') return !has('Land'); return has(w.charAt(0).toUpperCase() + w.slice(1)); });
+        });
+        rawIds = [...new Set(rawIds)];
+      }
+      const items = sacMode ? rawIds.map((id) => ({ v: id, key: V.cards[id].key })) : (ch.items || []).filter((x) => V.cards && V.cards[x.v] && x.key);
+      const need = Math.min(items.length, Math.max(1, sacMode ? (ch.n || 1) : ((ch.op && ch.op.n) || 1)));
+      const qtitle = sacMode ? sacChoiceText(ch) : ch.q;
+      if (!cardPickSel || cardPickSel.cid !== ch.cid) cardPickSel = { cid: ch.cid, set: new Set() };
+      const sel = cardPickSel.set;
+      const tyOf = (id) => (MT.Rules.cardTypes ? MT.Rules.cardTypes(V, V.cards[id]) : '');
+      const hasTy = (id, t) => new RegExp('\\b' + t + '\\b', 'i').test(tyOf(id));
+      const TYL = [['Creature', 'Créatures'], ['Artifact', 'Artefacts'], ['Enchantment', 'Enchantements'], ['Land', 'Terrains'],
+        ['Planeswalker', 'Planeswalkers'], ['Battle', 'Batailles'], ['Instant', 'Éphémères'], ['Sorcery', 'Rituels']];
+      const qq = String(modal.tq || '').toLowerCase().trim();
+      const ctrls = [...new Set(items.map((x) => V.cards[x.v].ctrl))];
+      const hay = (id) => { const c = V.cards[id], d = DB[(c || {}).key] || {};
+        return [cname(c && c.key), d.n, d.nf, d.t, d.tf, d.x, d.xf, tyOf(id)].filter(Boolean).join(' ').toLowerCase(); };
+      const itemsQ = qq ? items.filter((x) => hay(x.v).includes(qq)) : items;
+      const itemsF = itemsQ.filter((x) => (!modal.tTy || modal.tTy === 'valid' || hasTy(x.v, modal.tTy)) && (!modal.tCtrl || V.cards[x.v].ctrl === modal.tCtrl));
+      let chips = '';
+      try {
+        const nTy = (t) => items.filter((x) => hasTy(x.v, t)).length;
+        const nCt = (cp) => items.filter((x) => V.cards[x.v].ctrl === cp).length;
+        const fbtn = (act, attrs, label) => `<button class="small fchip ${act ? 'primary' : 'ghost'}" ${attrs}>${label}</button>`;
+        chips = `<div class="fbar">
+          <div class="frow tgqrow">
+            <input id="cpQ" type="search" placeholder="\ud83d\udd0d Nom, type ou texte" value="${esc(modal.tq || '')}" autocomplete="off">
+            <span class="muted tgn">${itemsF.length} carte(s) affichée(s) · ${sel.size}/${need} choisie(s)</span>
+            <button class="small ghost tgreset" data-cpreset>\u21ba Réinitialiser</button>
+          </div>
+          <div class="frow"><b>Type :</b>${fbtn(!modal.tTy || modal.tTy === 'valid', 'data-cpta="valid"', `Tous (${items.length})`)}${TYL.filter(([t]) => nTy(t)).map(([t, l]) => fbtn(modal.tTy === t, `data-cpta="${t}"`, `${l} (${nTy(t)})`)).join('')}</div>
+          ${ctrls.length > 1 ? `<div class="frow"><b>Joueur :</b>${fbtn(!modal.tCtrl, 'data-cptc=""', `Tous (${items.length})`)}${ctrls.map((cp) => fbtn(modal.tCtrl === cp, `data-cptc="${cp}"`, `${esc((V.players[cp] || {}).name || '?')} (${nCt(cp)})`)).join('')}</div>` : ''}
+        </div>`;
+      } catch (e) { chips = `<span class="muted">Filtres indisponibles : ${esc(e.message)}</span>`; }
+      const grid = itemsF.map((x) => {
+        const cc = V.cards[x.v]; const on = sel.has(x.v);
+        return `<div class="tgc ${on ? 'sel' : ''}" data-cpick="${esc(x.v)}" style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border-radius:8px;cursor:pointer;${on ? 'outline:3px solid var(--accent);' : ''}">${cardHTML(x.v, 'grid')}<span style="font-size:12px;text-align:center;max-width:140px">${esc(cname(cc.key))}</span></div>`;
+      }).join('');
+      box.innerHTML = `<div class="mh"><h3>💀 ${esc(qtitle)}</h3><span id="cpMsg" class="muted"></span><button class="primary" data-cpok="1">Valider (${sel.size}/${need})</button></div>
+        <div class="mb">${chips}<div class="grid">${grid || '<span class="muted">Aucune carte ne correspond au filtre.</span>'}</div></div>`;
+      const qi = box.querySelector('#cpQ');
+      if (qi) { qi.oninput = () => { modal.tq = qi.value; renderModal(); }; if (document.activeElement && document.activeElement.id === 'cpQ') { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
+      box.querySelectorAll('[data-cpta]').forEach((b) => { b.onclick = () => { modal.tTy = b.dataset.cpta; renderModal(); }; });
+      box.querySelectorAll('[data-cptc]').forEach((b) => { b.onclick = () => { const v = b.dataset.cptc || null; modal.tCtrl = (!v || modal.tCtrl === v) ? null : v; renderModal(); }; });
+      const rst = box.querySelector('[data-cpreset]');
+      if (rst) rst.onclick = () => { modal.tTy = null; modal.tCtrl = null; modal.tq = ''; renderModal(); };
+      box.querySelectorAll('[data-cpick]').forEach((el) => { el.onclick = () => {
+        const id = el.dataset.cpick, msg = box.querySelector('#cpMsg');
+        if (sel.has(id)) sel.delete(id);
+        else if (need === 1) { sel.clear(); sel.add(id); }
+        else if (sel.size < need) sel.add(id);
+        else { if (msg) msg.textContent = `Choisis au plus ${need} permanent(s).`; return; }
+        renderModal();
+      }; });
+      const ok = box.querySelector('[data-cpok]');
+      if (ok) ok.onclick = () => {
+        const msg = box.querySelector('#cpMsg');
+        if (sel.size !== need) { if (msg) msg.textContent = `Choisis ${need} permanent${need > 1 ? 's' : ''}.`; return; }
+        const values = items.filter((x) => sel.has(x.v)).map((x) => x.v);
+        cardPickSel = null; fermerModalSansAction();
+        act({ type: 'choose', cid: ch.cid, values });
+      };
+      return;
+    }
     if (modal.type === 'cmdPlay') {
       // Plusieurs commandants dans la zone (partenaires) : lequel lancer ?
       const ids = (modal.ids || []).filter((id) => V.cards[id]);

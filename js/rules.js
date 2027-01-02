@@ -6144,7 +6144,7 @@
   function candidates(s, ch) {
     const p = s.players[ch.pid];
     const ids = ch.kind === 'discard' ? p.zones.hand : bfCards(s).filter((c) => c.ctrl === ch.pid).map((c) => c.id).concat(/[|]disc$/.test(ch.filter || '') ? p.zones.hand : []);
-    return ids.filter((id) => !(ch.then && ch.then.self === id) && validFor(s, ch, s.cards[id]) && !(ch.kind === 'sacrifice' && info(s.db, s.cards[id]).rmods.some((mm) => mm.k === 'cantSac')) && !(ch.kind === 'sacrifice' && fgStat(s, 'CantSacrifice', { card: s.cards[id], cost: !!(ch.then && ch.then.op === 'abSac'), trig: ch.trigCtrl != null, trigCtrl: ch.trigCtrl, srcCtrl: ch.srcCtrl })));
+    return ids.filter((id) => !(ch.then && ch.then.self === id) && (!ch.exclId || ch.exclId !== id) && validFor(s, ch, s.cards[id]) && !(ch.kind === 'sacrifice' && info(s.db, s.cards[id]).rmods.some((mm) => mm.k === 'cantSac')) && !(ch.kind === 'sacrifice' && fgStat(s, 'CantSacrifice', { card: s.cards[id], cost: !!(ch.then && ch.then.op === 'abSac'), trig: ch.trigCtrl != null, trigCtrl: ch.trigCtrl, srcCtrl: ch.srcCtrl })));
   }
   // Choix NON destructif : le joueur désigne une carte (sans la déplacer) ; fn(id) est exécuté ensuite.
   // Un seul candidat possible → pas de choix réel, on applique directement.
@@ -6160,12 +6160,13 @@
   }
   const CHV = { discard: 'défausse', sacrifice: 'sacrifie', bounce: 'renvoie en main' };
   const CHI = { discard: 'défausser', sacrifice: 'sacrifier', bounce: 'renvoyer en main' };
-  function addChoice(s, pid, kind, n, filter, why, then, mark, fgF) {
+  function addChoice(s, pid, kind, n, filter, why, then, mark, fgF, exclId) {
     s.choices = s.choices || [];
     s.nextCid = (s.nextCid || 0) + 1;
-    const ch = { cid: 'h' + s.nextCid, pid, kind, n, filter: filter || null, why: why || '', then: then || null, trigCtrl: s.resTrig != null ? s.resTrig : null, srcCtrl: s.resCtrl != null ? s.resCtrl : null, mark: mark || null, fgF: fgF || null };
+    const ch = { cid: 'h' + s.nextCid, pid, kind, n, filter: filter || null, why: why || '', then: then || null, trigCtrl: s.resTrig != null ? s.resTrig : null, srcCtrl: s.resCtrl != null ? s.resCtrl : null, mark: mark || null, fgF: fgF || null, exclId: exclId || null };
     const avail = candidates(s, ch).length;
     ch.n = Math.min(n, avail);
+    if (kind === 'sacrifice') ch.pickIds = candidates(s, ch).map((id) => id); // fenêtre de choix des cartes (app)
     if (ch.n <= 0) { if (then === 'cleanup') finishCleanup(s); return; }
     if (ch.n >= avail && !then) {
       // Pas de choix réel : on applique directement
@@ -6197,6 +6198,7 @@
       return;
     }
     if (!validFor(s, ch, c) || (ch.filter === 'nontoken artifact' && !candidates(s, ch).includes(id))) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
+    if (ch.exclId && ch.exclId === id) { warn(s, pid, 'Il faut sacrifier une autre carte.'); return; }
     const abSac = ch.then && ch.then.op === 'abSac' ? ch.then : null;
     if (abSac && abSac.self === id) { warn(s, pid, 'Il faut sacrifier une autre carte.'); return; }
     if (ch.mark && !abSac) { if (ch.kind === 'discard') ch.mark.discKey = c.key; else ch.mark.sacKey = c.key; ch.mark.sacMV = (s.db[c.key] || {}).cmc || 0; } // « shares a card type with the sacrificed permanent » (Rancœur fatale)
@@ -6208,6 +6210,7 @@
     if (ch.kind === 'discard' || inH) fire(s, 'oppdiscard', { pid, card: c });
     if (ch.kind === 'sacrifice' && !inH) fire(s, 'F:Sacrificed', { pid, card: c });
     ch.n--;
+    if (ch.kind === 'sacrifice') ch.pickIds = candidates(s, ch).map((x) => x.id);
     if (ch.n <= 0 || !candidates(s, ch).length) {
       s.choices = s.choices.filter((x) => x !== ch);
       if (ch.then === 'cleanup') finishCleanup(s);
@@ -21241,12 +21244,13 @@
         L(s, ctrl, `§0 est mélangé(e) dans la bibliothèque de son propriétaire.`, [c.key]);
       }],
       // « sacrifice another creature » (déclencheurs)
-      [/^sacrifice (?:another|a|an) (creature|artifact|enchantment|land|permanent|nonland permanent)(?: you control)?$/, (m) => {
+      [/^sacrifice (another|a|an) (creature|artifact|enchantment|land|permanent|nonland permanent)(?: you control)?$/, (m) => {
         // Exploit (702.110) : « you may sacrifice a creature » — la capacité d'exploiter porte `exploit` et veut
         // prévenir les déclencheurs « Whenever a creature … exploits a creature » (F:Exploited) avec sa source.
-        if (it.exploit && m[1] === 'creature') { const cre = bfCards(s).filter((x) => x.ctrl === ctrl && isCreature(s.db, x)); if (!cre.length) return;
+        const sacTy = m[2], sacExcl = m[1] === 'another' ? ((src && src.id) || it.srcId || null) : null;
+        if (it.exploit && sacTy === 'creature') { const cre = bfCards(s).filter((x) => x.ctrl === ctrl && isCreature(s.db, x)); if (!cre.length) return;
           addPick(s, ctrl, 'Sacrifier une créature ? (ou « Non »)', [...cre.map((x) => x.id), 'none'], { op: 'fgExploit', src: it.srcId || null }, it.key, 0, [...cre.map((x) => St().cardName(s, x)), 'Non']); return; }
-        addChoice(s, ctrl, 'sacrifice', 1, m[1], reason); }],
+        addChoice(s, ctrl, 'sacrifice', 1, sacTy, reason, null, null, null, sacExcl); }],
       // Arcane Denial : pioches retardées
       [/^(?:its controller|that player) may draw up to (NW) cards? at the beginning of the next turn's upkeep$/, (m) => { const q = it.ctxPid || (lastC && lastC.ctrl) || ctrl; s.delayed = (s.delayed || []).concat({ upkeep: true, draw: N(m[1], it), pid: q, key: it.key }); }],
       [/^(?:you )?draw (NW) cards? at the beginning of the next turn's upkeep$/, (m) => { s.delayed = (s.delayed || []).concat({ upkeep: true, draw: N(m[1], it), pid: ctrl, key: it.key }); }],
@@ -31486,6 +31490,11 @@
           answerMulti(s, ch, values);
           if (ch.op && ch.op.resume) resumeRest(s, ch);
           return true;
+        }
+        if (ch && Array.isArray(a.values) && a.values.length && (ch.kind === 'sacrifice' || ch.kind === 'discard' || ch.kind === 'bounce')) {
+          if (ch.pid !== pid) return true;
+          for (const idv of a.values.slice()) { if (!(s.choices || []).includes(ch)) break; choose(s, pid, a.cid, idv); }
+          resumeRest(s, ch); return true;
         }
         choose(s, pid, a.cid, a.id); resumeRest(s, ch); return true;
       }

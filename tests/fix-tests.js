@@ -60551,5 +60551,27 @@ t('Annuler pendant une recherche annule la carte complète (Cultivate)', () => {
   return H.zone(s, cult) === 'hand' ? true : 'état non restauré';
 });
 
+t('Korvold, roi maudit par les fæs : le sacrifice ouvre une fenêtre de choix de cartes (plus de surbrillance)', () => {
+  const K = 'Korvold, Fae-Cursed King';
+  const s = H.game(db);
+  const kor = H.add(s, 'A', k(K), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const other = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const tr = (MT.Rules.info(s.db, s.cards[kor]).trig || [])[0];
+  if (!tr || !tr.eff) return 'déclencheur de Korvold non analysé';
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: k(K), srcId: kor, targets: [] }, tr.eff, s.cards[kor]);
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucun choix de sacrifice';
+  if (ch.kind !== 'sacrifice') return 'choix de sacrifice attendu (kind=' + ch.kind + ')';
+  if (!Array.isArray(ch.pickIds) || ch.pickIds.length !== 2 || !ch.pickIds.includes(bear) || !ch.pickIds.includes(other)) return 'candidats : ' + JSON.stringify(ch.pickIds || []) + ' (les deux autres créatures attendues ; Korvold exclu par « another » et la créature adverse exclue)';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [bear] });
+  if (H.zone(s, bear) !== 'graveyard') return 'la créature choisie n’est pas sacrifiée';
+  if (H.zone(s, other) !== 'battlefield') return 'l’autre créature ne devait pas être sacrifiée';
+  if ((s.choices || []).length) return 'le choix de sacrifice n’est pas refermé';
+  try { JSON.stringify(s); } catch (e) { return 'état non sérialisable : ' + e.message; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
